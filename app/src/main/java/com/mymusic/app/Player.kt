@@ -1,0 +1,285 @@
+package com.mymusic.app
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+@Composable
+fun MiniPlayer(holder: PlayerHolder, onOpen: () -> Unit) {
+    val s = holder.current ?: return
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Glass)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable(onClick = onOpen)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ArtImage(s, 46.dp, 12.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                s.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                s.artist, color = Muted, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        IconButton(onClick = { holder.toggle() }) {
+            Icon(
+                if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
+                tint = Color.White, modifier = Modifier.size(32.dp)
+            )
+        }
+        IconButton(onClick = { holder.next() }) {
+            Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(30.dp))
+        }
+    }
+}
+
+@Composable
+fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
+    val icons = listOf(
+        Icons.Rounded.Home, Icons.Rounded.Search, Icons.Rounded.LibraryMusic, Icons.Rounded.Person
+    )
+    val shape = RoundedCornerShape(30.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Glass)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        icons.forEachIndexed { i, icon ->
+            val sel = i == selected
+            val bg by animateColorAsState(
+                if (sel) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+                tween(250), label = "nav"
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(bg)
+                    .clickable { onSelect(i) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon, null,
+                    tint = if (sel) Color.White else Muted, modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
+    val song = holder.current
+    val bmp = rememberArt(song, 700)
+    val tintTarget = remember(bmp) { bmp?.let { dominantColor(it) } ?: Color(0xFF1B1B26) }
+    val tint by animateColorAsState(tintTarget, tween(700), label = "tint")
+    val tiny = remember(bmp) {
+        bmp?.let { Bitmap.createScaledBitmap(it, 24, 24, true).asImageBitmap() }
+    }
+    val artScale by animateFloatAsState(
+        if (holder.isPlaying) 1f else 0.86f,
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
+        label = "art"
+    )
+    var drag by remember { mutableFloatStateOf(0f) }
+    val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp)
+    val liked = song != null && song.id in store.liked
+    val duration = maxOf(holder.durationMs, 1L)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (drag > 220f) onClose()
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f }
+                ) { _, amount -> drag += amount }
+            }
+    ) {
+        Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.55f)))
+        if (tiny != null) {
+            Image(
+                bitmap = tiny,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                alpha = 0.7f,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))
+            )
+        )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown, null,
+                        tint = Color.White, modifier = Modifier.size(34.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = 0.4f))
+                )
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.size(48.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            ArtImage(song, artSize, 28.dp, Modifier.scale(artScale))
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        song?.title ?: "", color = Color.White, fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        song?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
+                    Icon(
+                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null,
+                        tint = if (liked) Color(0xFFFF5C8A) else Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Slider(
+                value = holder.positionMs.toFloat().coerceIn(0f, duration.toFloat()),
+                onValueChange = { holder.seekTo(it.toLong()) },
+                valueRange = 0f..duration.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                )
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(fmt(holder.positionMs), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Text(fmt(duration), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { holder.prev() }, modifier = Modifier.size(64.dp)) {
+                    Icon(
+                        Icons.Rounded.SkipPrevious, null,
+                        tint = Color.White, modifier = Modifier.size(46.dp)
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(78.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .clickable { holder.toggle() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
+                        tint = Color.Black, modifier = Modifier.size(46.dp)
+                    )
+                }
+                IconButton(onClick = { holder.next() }, modifier = Modifier.size(64.dp)) {
+                    Icon(
+                        Icons.Rounded.SkipNext, null,
+                        tint = Color.White, modifier = Modifier.size(46.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
