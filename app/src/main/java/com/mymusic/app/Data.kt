@@ -1,0 +1,392 @@
+package com.mymusic.app
+
+import android.content.ComponentName
+import android.content.ContentUris
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.util.LruCache
+import android.util.Size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class Song(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val uri: Uri,
+    val durationMs: Long,
+    val albumId: Long
+) {
+    val artUri: Uri
+        get() = ContentUris.withAppendedId(
+            Uri.parse("content://media/external/audio/albumart"), albumId
+        )
+}
+
+fun queryAudio(context: Context): List<Song> {
+    val list = ArrayList<Song>()
+    val collection = if (Build.VERSION.SDK_INT >= 29) {
+        MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    } else {
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+    }
+    val projection = arrayOf(
+        MediaStore.Audio.Media._ID,
+        MediaStore.Audio.Media.TITLE,
+        MediaStore.Audio.Media.ARTIST,
+        MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.ALBUM_ID
+    )
+    val selection =
+        "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 30000"
+    context.contentResolver.query(
+        collection, projection, selection, null,
+        "${MediaStore.Audio.Media.TITLE} ASC"
+    )?.use { c ->
+        val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+        val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+        val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+        val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+        val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+        while (c.moveToNext()) {
+            val id = c.getLong(idCol)
+            var artist = c.getString(artistCol) ?: "Unknown artist"
+            if (artist == "<unknown>") artist = "Unknown artist"
+            list.add(
+                Song(
+                    id = id,
+                    title = c.getString(titleCol) ?: "Unknown",
+                    artist = artist,
+                    uri = ContentUris.withAppendedId(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
+                    ),
+                    durationMs = c.getLong(durCol),
+                    albumId = c.getLong(albumCol)
+                )
+            )
+        }
+    }
+    return list
+}
+
+private fun parseLongs(s: String?): List<Long> =
+    s.orEmpty().split(",").mapNotNull { it.toLongOrNull() }
+
+private fun parseCounts(s: String?): Map<Long, Int> {
+    val out = HashMap<Long, Int>()
+    for (part in s.orEmpty().split(",")) {
+        val kv = part.split(":")
+        if (kv.size == 2) {
+            val k = kv[0].toLongOrNull()
+            val v = kv[1].toIntOrNull()
+            if (k != null && v != null) out[k] = v
+        }
+    }
+    return out
+}
+
+data class PlayEvent(val ts: Long, val songId: Long, val artist: String, val title: String)
+
+private fun parseDaySecs(s: String?): Map<String, Long> {
+    val out = HashMap<String, Long>()
+    for (part in s.orEmpty().split(",")) {
+        val kv = part.split(":")
+        if (kv.size == 2) {
+            val v = kv[1].toLongOrNull()
+            if (v != null) out[kv[0]] = v
+        }
+    }
+    return out
+}
+
+private fun cleanField(s: String): String = s.replace("|", "/").replace("\n", " ")
+
+class Store(context: Context) {
+    private val sp = context.getSharedPreferences("melody", Context.MODE_PRIVATE)
+    private val logFile = File(context.filesDir, "plays.log")
+
+    val joinedAt: Long = run {
+        val existing = sp.getLong("joined", 0L)
+        if (existing != 0L) {
+            existing
+        } else {
+            val now = System.currentTimeMillis()
+            sp.edit().putLong("joined", now).apply()
+            now
+        }
+    }
+
+    var daySeconds by mutableStateOf(parseDaySecs(sp.getString("days", "")))
+        private set
+
+    var liked by mutableStateOf(parseLongs(sp.getString("liked", "")).toSet())
+        private set
+    var recent by mutableStateOf(parseLongs(sp.getString("recent", "")))
+        private set
+    var counts by mutableStateOf(parseCounts(sp.getString("counts", "")))
+        private set
+    var seconds by mutableLongStateOf(sp.getLong("secs", 0L))
+        private set
+
+    fun toggleLike(id: Long) {
+        liked = if (id in liked) liked - id else liked + id
+        sp.edit().putString("liked", liked.joinToString(",")).apply()
+    }
+
+    fun recordPlay(song: Song) {
+        val id = song.id
+        try {
+            logFile.appendText(
+                "${System.currentTimeMillis()}|$id|${cleanField(song.artist)}|${cleanField(song.title)}\n"
+            )
+        } catch (e: Exception) {
+        }
+        recent = (listOf(id) + recent.filter { it != id }).take(15)
+        counts = counts + (id to ((counts[id] ?: 0) + 1))
+        sp.edit()
+            .putString("recent", recent.joinToString(","))
+            .putString("counts", counts.entries.joinToString(",") { "${it.key}:${it.value}" })
+            .apply()
+    }
+
+    fun addSeconds(s: Long) {
+        if (s <= 0) return
+        seconds += s
+        val key = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        daySeconds = daySeconds + (key to ((daySeconds[key] ?: 0L) + s))
+        sp.edit()
+            .putLong("secs", seconds)
+            .putString("days", daySeconds.entries.joinToString(",") { "${it.key}:${it.value}" })
+            .apply()
+    }
+
+    fun playLog(): List<PlayEvent> {
+        val out = ArrayList<PlayEvent>()
+        try {
+            if (!logFile.exists()) return out
+            for (line in logFile.readLines()) {
+                val p = line.split("|")
+                if (p.size >= 4) {
+                    val ts = p[0].toLongOrNull()
+                    val id = p[1].toLongOrNull()
+                    if (ts != null && id != null) out.add(PlayEvent(ts, id, p[2], p[3]))
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+}
+
+object ArtCache {
+    private val cache = LruCache<String, Bitmap>(60)
+
+    fun get(song: Song, px: Int): Bitmap? = cache.get("${song.id}_$px")
+
+    suspend fun load(context: Context, song: Song, px: Int): Bitmap? {
+        val key = "${song.id}_$px"
+        cache.get(key)?.let { return it }
+        val bmp = withContext(Dispatchers.IO) { decode(context, song, px) }
+        if (bmp != null) cache.put(key, bmp)
+        return bmp
+    }
+
+    private fun decode(context: Context, song: Song, px: Int): Bitmap? {
+        val raw: Bitmap = (try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
+            } else {
+                context.contentResolver.openInputStream(song.artUri)?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }) ?: return null
+        return if (raw.config == Bitmap.Config.HARDWARE) {
+            raw.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            raw
+        }
+    }
+}
+
+fun dominantColor(b: Bitmap): Color {
+    val n = 12
+    val small = Bitmap.createScaledBitmap(b, n, n, true)
+    val hsv = FloatArray(3)
+    var r = 0f
+    var g = 0f
+    var bl = 0f
+    var wsum = 0f
+    for (x in 0 until n) {
+        for (y in 0 until n) {
+            val p = small.getPixel(x, y)
+            android.graphics.Color.colorToHSV(p, hsv)
+            val w = 0.2f + hsv[1] * hsv[2]
+            r += android.graphics.Color.red(p) * w
+            g += android.graphics.Color.green(p) * w
+            bl += android.graphics.Color.blue(p) * w
+            wsum += w
+        }
+    }
+    val avg = android.graphics.Color.rgb(
+        (r / wsum).toInt(), (g / wsum).toInt(), (bl / wsum).toInt()
+    )
+    android.graphics.Color.colorToHSV(avg, hsv)
+    hsv[1] = (hsv[1] * 1.15f).coerceAtMost(1f)
+    hsv[2] = hsv[2].coerceIn(0.35f, 0.6f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+class PlayerHolder(private val context: Context, private val store: Store) {
+    private var future: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+    private var playStart = 0L
+
+    var songs by mutableStateOf<List<Song>>(emptyList())
+        private set
+    var current by mutableStateOf<Song?>(null)
+        private set
+    var isPlaying by mutableStateOf(false)
+        private set
+    var positionMs by mutableLongStateOf(0L)
+        private set
+    var durationMs by mutableLongStateOf(0L)
+        private set
+
+    private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            onPlayingChanged(isPlaying)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            updateCurrent(mediaItem, true)
+        }
+    }
+
+    private fun onPlayingChanged(playing: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (playing) {
+            if (playStart == 0L) playStart = now
+        } else if (playStart != 0L) {
+            store.addSeconds((now - playStart) / 1000)
+            playStart = 0L
+        }
+        isPlaying = playing
+    }
+
+    private fun updateCurrent(item: MediaItem?, count: Boolean) {
+        val id = item?.mediaId?.toLongOrNull()
+        val s = if (id == null) null else songs.firstOrNull { it.id == id }
+        current = s
+        if (s != null && count) store.recordPlay(s)
+        positionMs = 0L
+        durationMs = s?.durationMs ?: 0L
+    }
+
+    private fun sync() {
+        val c = controller ?: return
+        onPlayingChanged(c.isPlaying)
+        updateCurrent(c.currentMediaItem, false)
+    }
+
+    fun connect() {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val f = MediaController.Builder(context, token).buildAsync()
+        future = f
+        f.addListener({
+            try {
+                val c = f.get()
+                controller = c
+                c.addListener(listener)
+                sync()
+            } catch (e: Exception) {
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    suspend fun loadSongs() {
+        val list = withContext(Dispatchers.IO) { queryAudio(context) }
+        songs = list
+        sync()
+    }
+
+    fun playFrom(list: List<Song>, index: Int) {
+        val c = controller ?: return
+        if (index !in list.indices) return
+        val items = list.map { s ->
+            MediaItem.Builder()
+                .setMediaId(s.id.toString())
+                .setUri(s.uri)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(s.title)
+                        .setArtist(s.artist)
+                        .setArtworkUri(s.artUri)
+                        .build()
+                )
+                .build()
+        }
+        c.setMediaItems(items, index, 0L)
+        c.prepare()
+        c.play()
+    }
+
+    fun toggle() {
+        val c = controller ?: return
+        if (c.isPlaying) c.pause() else c.play()
+    }
+
+    fun next() {
+        controller?.seekToNext()
+    }
+
+    fun prev() {
+        controller?.seekToPrevious()
+    }
+
+    fun seekTo(ms: Long) {
+        controller?.seekTo(ms)
+        positionMs = ms
+    }
+
+    fun tick() {
+        val c = controller ?: return
+        positionMs = c.currentPosition.coerceAtLeast(0L)
+        val d = c.duration
+        durationMs = if (d > 0) d else (current?.durationMs ?: 0L)
+    }
+
+    fun release() {
+        if (playStart != 0L) {
+            store.addSeconds((SystemClock.elapsedRealtime() - playStart) / 1000)
+            playStart = 0L
+        }
+        controller?.removeListener(listener)
+        future?.let { MediaController.releaseFuture(it) }
+        controller = null
+        future = null
+    }
+}
