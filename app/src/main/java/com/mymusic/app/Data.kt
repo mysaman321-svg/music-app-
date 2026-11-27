@@ -26,6 +26,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,12 +38,18 @@ data class Song(
     val artist: String,
     val uri: Uri,
     val durationMs: Long,
-    val albumId: Long
+    val albumId: Long,
+    val artUrl: String? = null,
+    val streamUrl: String? = null,
+    val downloadUrl: String? = null
 ) {
     val artUri: Uri
         get() = ContentUris.withAppendedId(
             Uri.parse("content://media/external/audio/albumart"), albumId
         )
+
+    val notifArt: Uri
+        get() = if (artUrl != null) Uri.parse(artUrl) else artUri
 }
 
 fun queryAudio(context: Context): List<Song> {
@@ -125,6 +133,61 @@ private fun cleanField(s: String): String = s.replace("|", "/").replace("\n", " 
 class Store(context: Context) {
     private val sp = context.getSharedPreferences("melody", Context.MODE_PRIVATE)
     private val logFile = File(context.filesDir, "plays.log")
+    private val onlineFile = File(context.filesDir, "online.tsv")
+
+    private fun loadOnline(): Map<Long, Song> {
+        val out = LinkedHashMap<Long, Song>()
+        try {
+            if (onlineFile.exists()) {
+                for (line in onlineFile.readLines()) {
+                    val p = line.split("\t")
+                    if (p.size >= 7) {
+                        val id = p[0].toLongOrNull() ?: continue
+                        out[id] = Song(
+                            id = id,
+                            title = p[1],
+                            artist = p[2],
+                            uri = Uri.parse(p[4]),
+                            durationMs = p[6].toLongOrNull() ?: 0L,
+                            albumId = 0L,
+                            artUrl = p[3].ifEmpty { null },
+                            streamUrl = p[4],
+                            downloadUrl = p[5].ifEmpty { null }
+                        )
+                    }
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    var onlineSongs by mutableStateOf(loadOnline())
+        private set
+
+    private fun rememberOnline(s: Song) {
+        val updated = LinkedHashMap(onlineSongs)
+        updated.remove(s.id)
+        updated[s.id] = s
+        while (updated.size > 300) updated.remove(updated.keys.first())
+        onlineSongs = updated
+        try {
+            onlineFile.writeText(
+                updated.values.joinToString("\n") { x ->
+                    listOf(
+                        x.id.toString(),
+                        x.title.replace("\t", " ").replace("\n", " "),
+                        x.artist.replace("\t", " ").replace("\n", " "),
+                        x.artUrl.orEmpty(),
+                        x.streamUrl.orEmpty(),
+                        x.downloadUrl.orEmpty(),
+                        x.durationMs.toString()
+                    ).joinToString("\t")
+                }
+            )
+        } catch (e: Exception) {
+        }
+    }
 
     val joinedAt: Long = run {
         val existing = sp.getLong("joined", 0L)
@@ -156,6 +219,7 @@ class Store(context: Context) {
 
     fun recordPlay(song: Song) {
         val id = song.id
+        if (id < 0) rememberOnline(song)
         try {
             logFile.appendText(
                 "${System.currentTimeMillis()}|$id|${cleanField(song.artist)}|${cleanField(song.title)}\n"
@@ -214,7 +278,12 @@ object ArtCache {
 
     private fun decode(context: Context, song: Song, px: Int): Bitmap? {
         val raw: Bitmap = (try {
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (song.artUrl != null) {
+                val conn = URL(song.artUrl).openConnection() as HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                conn.inputStream.use { BitmapFactory.decodeStream(it) }
+            } else if (Build.VERSION.SDK_INT >= 29) {
                 context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
             } else {
                 context.contentResolver.openInputStream(song.artUri)?.use {
@@ -264,6 +333,7 @@ class PlayerHolder(private val context: Context, private val store: Store) {
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var playStart = 0L
+    private val known = HashMap<Long, Song>()
 
     var songs by mutableStateOf<List<Song>>(emptyList())
         private set
@@ -299,7 +369,9 @@ class PlayerHolder(private val context: Context, private val store: Store) {
 
     private fun updateCurrent(item: MediaItem?, count: Boolean) {
         val id = item?.mediaId?.toLongOrNull()
-        val s = if (id == null) null else songs.firstOrNull { it.id == id }
+        val s = if (id == null) null else (
+            known[id] ?: songs.firstOrNull { it.id == id } ?: store.onlineSongs[id]
+        )
         current = s
         if (s != null && count) store.recordPlay(s)
         positionMs = 0L
@@ -336,6 +408,7 @@ class PlayerHolder(private val context: Context, private val store: Store) {
     fun playFrom(list: List<Song>, index: Int) {
         val c = controller ?: return
         if (index !in list.indices) return
+        for (x in list) known[x.id] = x
         val items = list.map { s ->
             MediaItem.Builder()
                 .setMediaId(s.id.toString())
@@ -344,7 +417,7 @@ class PlayerHolder(private val context: Context, private val store: Store) {
                     MediaMetadata.Builder()
                         .setTitle(s.title)
                         .setArtist(s.artist)
-                        .setArtworkUri(s.artUri)
+                        .setArtworkUri(s.notifArt)
                         .build()
                 )
                 .build()
