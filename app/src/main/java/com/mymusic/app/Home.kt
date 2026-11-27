@@ -35,8 +35,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-private val HOME_ROWS = listOf
-(
+
+private val HOME_ROWS = listOf(
     RowDef("Bollywood hits", "q", "bollywood hits"),
     RowDef("Arijit Singh", "q", "arijit singh"),
     RowDef("Punjabi hits", "q", "punjabi hits"),
