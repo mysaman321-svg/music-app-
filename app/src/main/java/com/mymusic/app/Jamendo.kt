@@ -39,7 +39,7 @@ object Jamendo {
 
     suspend fun search(query: String, limit: Int = 30): List<Song> {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val all = request("&order=relevance&search=$q", limit, 0)
+        val all = request("&order=popularity_total&search=$q", limit, 0)
         if (all.isNotEmpty()) return all
         return request("&order=popularity_total&namesearch=$q", limit, 0)
     }
@@ -70,6 +70,7 @@ object Jamendo {
                     val id = o.optLong("id")
                     val audio = o.optString("audio")
                     if (id == 0L || audio.isEmpty() || !seen.add(id)) continue
+                    if (o.optLong("duration") < 45) continue
                     val dl = if (o.optBoolean("audiodownload_allowed", false)) o.optString("audiodownload") else ""
                     val img = o.optString("image").ifEmpty { o.optString("album_image") }
                     out.add(
