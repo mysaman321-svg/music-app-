@@ -37,14 +37,21 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 private val HOME_ROWS = listOf(
+        RowDef("English hits", "q", "english hits"),
+    RowDef("Ed Sheeran", "q", "ed sheeran"),
+    RowDef("The Weeknd", "q", "the weeknd"),
+    RowDef("Taylor Swift", "q", "taylor swift"),
+    RowDef("Justin Bieber", "q", "justin bieber"),
+    RowDef("Dua Lipa", "q", "dua lipa"),
+    RowDef("Billie Eilish", "q", "billie eilish"),
+    RowDef("Imagine Dragons", "q", "imagine dragons"),
+    RowDef("Eminem", "q", "eminem"),
+    RowDef("Coldplay", "q", "coldplay"),
+    RowDef("English chill", "q", "english chill songs"),
+    RowDef("Pop", "q", "english pop"),
+    RowDef("Hip-Hop", "q", "hip hop"),
     RowDef("Bollywood hits", "q", "bollywood hits"),
-    RowDef("Arijit Singh", "q", "arijit singh"),
-    RowDef("Punjabi hits", "q", "punjabi hits"),
-    RowDef("Romantic", "q", "romantic songs"),
-    RowDef("Lofi", "q", "lofi"),
-    RowDef("Party", "q", "party songs"),
-    RowDef("Old is gold", "q", "kishore kumar")
-)
+    RowDef("Punjabi hits", "q", "punjabi hits")
 
 class DiscoverRow(val title: String, val songs: List<Song>)
 
