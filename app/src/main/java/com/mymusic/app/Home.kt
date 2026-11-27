@@ -59,7 +59,7 @@ private class RowDef(
     val order: String,
     val tags: String? = null,
     val fuzzy: Boolean = false
-
+)
 
 @Composable
 fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
