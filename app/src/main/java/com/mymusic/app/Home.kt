@@ -36,6 +36,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+private val HOME_ROWS = listOf(
+    RowDef("Popular this week", "popularity_week"),
+    RowDef("All time hits", "popularity_total"),
+    RowDef("New releases", "releasedate"),
+    RowDef("Desi vibes", "popularity_month", "indian+hindi+bollywood", true),
+    RowDef("Hip-Hop", "popularity_month", "hiphop"),
+    RowDef("Lofi", "popularity_month", "lofi"),
+    RowDef("Chill", "popularity_month", "chillout"),
+    RowDef("Electronic", "popularity_month", "electronic"),
+    RowDef("Pop", "popularity_month", "pop"),
+    RowDef("Rock", "popularity_month", "rock"),
+    RowDef("Indie", "popularity_month", "indie"),
+    RowDef("Romantic", "popularity_month", "romantic+love", true),
+    RowDef("Workout", "popularity_month", "energetic+workout", true)
+)
+
 class DiscoverRow(val title: String, val songs: List<Song>)
 
 private class RowDef(
