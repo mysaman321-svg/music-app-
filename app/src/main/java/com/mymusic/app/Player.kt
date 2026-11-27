@@ -61,6 +61,7 @@ fun MiniPlayer(holder: PlayerHolder, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
+            .swipeSong(holder)
             .fillMaxWidth()
             .clip(shape)
             .background(Glass)
@@ -150,6 +151,8 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp)
     val liked = song != null && song.id in store.liked
     val duration = maxOf(holder.durationMs, 1L)
+    var showAdd by remember { mutableStateOf(false) }
+    if (showAdd && song != null) AddToPlaylistDialog(store, song) { showAdd = false }
 
     Box(
         Modifier
@@ -211,7 +214,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 Spacer(Modifier.size(48.dp))
             }
             Spacer(Modifier.weight(1f))
-            ArtImage(song, artSize, 28.dp, Modifier.scale(artScale))
+            ArtImage(song, artSize, 28.dp, Modifier.swipeSong(holder, 90f).scale(artScale))
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -222,6 +225,12 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     Text(
                         song?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = { showAdd = true }) {
+                    Icon(
+                        Icons.Rounded.PlaylistAdd, null,
+                        tint = Color.White, modifier = Modifier.size(28.dp)
                     )
                 }
                 IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
