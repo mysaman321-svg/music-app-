@@ -10,7 +10,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.ln
 
 object Audius {
     private const val APP = "Melody"
@@ -30,7 +29,6 @@ object Audius {
     suspend fun search(query: String, limit: Int = 30): List<Song> =
         get("/tracks/search?query=" + URLEncoder.encode(query.trim(), "UTF-8") + "&limit=$limit")
 
-    // Audius ka id text hota hai, Song.id Long chahiye, isliye stable negative number banate hain
     private fun songId(s: String): Long {
         var h = 1125899906842597L
         for (c in s) h = 31 * h + c.code
@@ -61,30 +59,24 @@ object Audius {
                     if (!o.optBoolean("is_streamable", true)) continue
                     val acc = o.optJSONObject("access")
                     if (acc != null && !acc.optBoolean("stream", true)) continue
-                    val dur = o.optLong("duration")
-                    if (dur < 45 || dur > 900) continue
-                    val plays = o.optLong("play_count")
-                    val favs = o.optLong("favorite_count")
-                    val reposts = o.optLong("repost_count")
                     val art = o.optJSONObject("artwork")
                     val img = art?.optString("480x480").orEmpty()
                         .ifEmpty { art?.optString("1000x1000").orEmpty() }
                         .ifEmpty { art?.optString("150x150").orEmpty() }
                     val stream = "$host/tracks/$id/stream?app_name=$APP"
-                    val song = Song(
-                        id = songId(id),
-                        title = o.optString("title"),
-                        artist = o.optJSONObject("user")?.optString("name").orEmpty(),
-                        uri = Uri.parse(stream),
-                        durationMs = dur * 1000L,
-                        albumId = 0L,
-                        artUrl = img.ifEmpty { null },
-                        streamUrl = stream,
-                        downloadUrl = null
+                    out.add(
+                        Song(
+                            id = songId(id),
+                            title = o.optString("title"),
+                            artist = o.optJSONObject("user")?.optString("name").orEmpty(),
+                            uri = Uri.parse(stream),
+                            durationMs = o.optLong("duration") * 1000L,
+                            albumId = 0L,
+                            artUrl = img.ifEmpty { null },
+                            streamUrl = stream,
+                            downloadUrl = null
+                        )
                     )
-                    Sources.scores[song.id] =
-                        ln(1.0 + plays) + 2.0 * ln(1.0 + favs) + 3.0 * ln(1.0 + reposts)
-                    out.add(song)
                 }
                 if (out.isNotEmpty()) {
                     cache[url] = System.currentTimeMillis() to out
@@ -100,8 +92,6 @@ object Audius {
 }
 
 object Sources {
-    val scores = ConcurrentHashMap<Long, Double>()
-
     // tags "audius:Genre" = Audius trending, "audius-search:hindi" = Audius search, baaki Jamendo
     suspend fun row(order: String, tags: String?, fuzzy: Boolean): List<Song> {
         if (tags != null && tags.startsWith("audius-search:")) {
@@ -121,15 +111,16 @@ object Sources {
 
     suspend fun search(q: String): List<Song> = coroutineScope {
         val j = async { Jamendo.search(q) }
-        val a = async { Audius.search(q, 50) }
-        val jam = j.await().take(12)
-        val aud = a.await().sortedByDescending { scores[it.id] ?: 0.0 }
-        val strong = aud.filter { (scores[it.id] ?: 0.0) >= 9.0 }
-        val pick = (if (strong.size >= 6) strong else aud).take(12)
+        val a = async { Audius.search(q) }
+        val g = async { GithubApi.search(q) }
+        val x = j.await()
+        val y = a.await()
+        val z = g.await()
         val out = ArrayList<Song>()
-        for (i in 0 until maxOf(jam.size, pick.size)) {
-            if (i < jam.size) out.add(jam[i])
-            if (i < pick.size) out.add(pick[i])
+        for (i in 0 until maxOf(x.size, y.size, z.size)) {
+            if (i < z.size) out.add(z[i])
+            if (i < x.size) out.add(x[i])
+            if (i < y.size) out.add(y[i])
         }
         out
     }
