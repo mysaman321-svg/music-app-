@@ -432,4 +432,4 @@ fun buildRecap(holder: PlayerHolder, store: Store): RecapData {
         perDay[w] = (perDay[w] ?: 0L) + v
     }
     val best = perDay.maxByOrNull { it.value }
-    val dayName = SimpleDateFormat("EEEE", Locale.
+    val dow = best?.key ?: now.get(Calendar.DAY_OF
