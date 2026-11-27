@@ -91,7 +91,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
         } else {
             Crossfade(targetState = tab, animationSpec = tween(250), label = "tab") { t ->
                 when (t) {
-                    0 -> HomeScreen(holder, store)
+                    0 -> HomeV2(holder, store) { tab = 3 }
                     1 -> SearchScreen(holder)
                     2 -> LibraryScreen(holder, store)
                     else -> ProfileScreen(holder, store)
@@ -249,54 +249,6 @@ fun SongRow(song: Song, rank: Int?, active: Boolean, onClick: () -> Unit) {
                 song.artist, color = Muted, fontSize = 13.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-fun HomeScreen(holder: PlayerHolder, store: Store) {
-    val songs = holder.songs
-    val byId = remember(songs) { songs.associateBy { it.id } }
-    val recent = store.recent.mapNotNull { byId[it] }
-    val most = store.counts.entries
-        .sortedByDescending { it.value }
-        .mapNotNull { byId[it.key] }
-        .take(6)
-    val currentId = holder.current?.id
-
-    LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 210.dp)
-    ) {
-        item { ScreenTitle("Home") }
-        if (recent.isNotEmpty()) {
-            item { SectionTitle("Recently Played") }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    itemsIndexed(recent) { i, s -> BigCard(s) { holder.playFrom(recent, i) } }
-                }
-            }
-        }
-        if (most.isNotEmpty()) {
-            item { SectionTitle("Most Played") }
-            itemsIndexed(most) { i, s ->
-                SongRow(s, i + 1, currentId == s.id) { holder.playFrom(most, i) }
-            }
-        }
-        item { SectionTitle("All Songs") }
-        if (songs.isEmpty()) {
-            item {
-                Text(
-                    "No songs found on this phone.", color = Muted,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-            }
-        }
-        itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-            SongRow(s, null, currentId == s.id) { holder.playFrom(songs, i) }
         }
     }
 }
