@@ -114,6 +114,15 @@ private fun parseCounts(s: String?): Map<Long, Int> {
     return out
 }
 
+private fun parsePlaylists(s: String?): Map<String, List<Long>> {
+    val out = LinkedHashMap<String, List<Long>>()
+    for (line in s.orEmpty().split("\n")) {
+        val p = line.split("\t")
+        if (p.size >= 2 && p[0].isNotEmpty()) out[p[0]] = parseLongs(p[1])
+    }
+    return out
+}
+
 data class PlayEvent(val ts: Long, val songId: Long, val artist: String, val title: String)
 
 private fun parseDaySecs(s: String?): Map<String, Long> {
@@ -243,6 +252,35 @@ class Store(context: Context) {
             .putLong("secs", seconds)
             .putString("days", daySeconds.entries.joinToString(",") { "${it.key}:${it.value}" })
             .apply()
+    }
+
+    var playlists by mutableStateOf(parsePlaylists(sp.getString("pls", "")))
+        private set
+
+    private fun savePlaylists(m: Map<String, List<Long>>) {
+        playlists = m
+        sp.edit()
+            .putString("pls", m.entries.joinToString("\n") { it.key + "\t" + it.value.joinToString(",") })
+            .apply()
+    }
+
+    fun createPlaylist(name: String): String? {
+        val n = name.trim().replace("\t", " ").replace("\n", " ")
+        if (n.isEmpty()) return null
+        if (!playlists.containsKey(n)) savePlaylists(playlists + (n to emptyList<Long>()))
+        return n
+    }
+
+    fun deletePlaylist(name: String) = savePlaylists(playlists - name)
+
+    fun addToPlaylist(name: String, id: Long) {
+        val cur = playlists[name] ?: return
+        if (id !in cur) savePlaylists(playlists + (name to (cur + id)))
+    }
+
+    fun removeFromPlaylist(name: String, id: Long) {
+        val cur = playlists[name] ?: return
+        savePlaylists(playlists + (name to cur.filter { it != id }))
     }
 
     fun playLog(): List<PlayEvent> {
