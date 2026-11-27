@@ -31,11 +31,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class DiscoverRow(val title: String, val songs: List<Song>)
+
+private class RowDef(
+    val title: String,
+    val order: String,
+    val tags: String? = null,
+    val fuzzy: Boolean = false
+)
+
+private val HOME_ROWS = listOf(
+    RowDef("Popular this week", "popularity_week"),
+    RowDef("All time hits", "popularity_total"),
+    RowDef("New releases", "releasedate"),
+    RowDef("Desi vibes", "popularity_month", "indian+hindi+bollywood", true),
+    RowDef("Hip-Hop", "popularity_month", "hiphop"),
+    RowDef("Lofi", "popularity_month", "lofi"),
+    RowDef("Chill", "popularity_month", "chillout"),
+    RowDef("Electronic", "popularity_month", "electronic"),
+    RowDef("Pop", "popularity_month", "pop"),
+    RowDef("Rock", "popularity_month", "rock"),
+    RowDef("Indie", "popularity_month", "indie"),
+    RowDef("Romantic", "popularity_month", "romantic+love", true),
+    RowDef("Workout", "popularity_month", "energetic+workout", true)
+)
 
 @Composable
 fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
@@ -48,23 +72,23 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
         .take(9)
     val currentId = holder.current?.id
 
-    var rows by remember { mutableStateOf<List<DiscoverRow>>(emptyList()) }
+    val got = remember { mutableStateMapOf<Int, DiscoverRow>() }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        val defs = listOf(
-            Triple("Popular this week", "popularity_week", null as String?),
-            Triple("Hip-Hop", "popularity_month", "hiphop"),
-            Triple("Chill", "popularity_month", "chillout"),
-            Triple("Electronic", "popularity_month", "electronic"),
-            Triple("Indie", "popularity_month", "indie")
-        )
-        val result = coroutineScope {
-            defs.map { d -> async { DiscoverRow(d.first, Jamendo.tracks(d.second, d.third, null, 20)) } }
-                .awaitAll()
+        val gate = Semaphore(4)
+        coroutineScope {
+            HOME_ROWS.forEachIndexed { idx, d ->
+                launch {
+                    val songs = gate.withPermit {
+                        Jamendo.tracks(d.order, d.tags, null, 30, 0, d.fuzzy)
+                    }
+                    if (songs.isNotEmpty()) got[idx] = DiscoverRow(d.title, songs)
+                }
+            }
         }
-        rows = result.filter { it.songs.isNotEmpty() }
         loaded = true
     }
+    val rows = got.entries.sortedBy { it.key }.map { it.value }
 
     val heroSong = recentAll.firstOrNull() ?: rows.firstOrNull()?.songs?.firstOrNull() ?: local.firstOrNull()
     val heroQueue = if (recentAll.isNotEmpty()) recentAll
