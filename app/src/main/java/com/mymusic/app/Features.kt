@@ -433,4 +433,311 @@ fun buildRecap(holder: PlayerHolder, store: Store): RecapData {
     }
     val best = perDay.maxByOrNull { it.value }
     val dow = best?.key ?: 1
-    val names = listO
+       val names = listOf(
+        "Sunday", "Monday", "Tuesday",
+        "Wednesday", "Thursday",
+        "Friday", "Saturday"
+    )
+    val dayName = names[dow - 1]
+    val uid = (store.joinedAt % 100000000L).toString().padStart(8, '0')
+    val ok = need == 0
+    return RecapData(
+        monthName = SimpleDateFormat("MMMM", Locale.ENGLISH).format(Date()),
+        joined = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(Date(store.joinedAt)),
+        totalMins = (store.seconds / 60).toInt(),
+        pct = now.get(Calendar.DAY_OF_MONTH) * 100 / now.getActualMaximum(Calendar.DAY_OF_MONTH),
+        dayName = dayName, dayMins = ((best?.value ?: 0L) / 60).toInt(),
+        topArtist = topArtist?.first ?: "-", topArtistPlays = topArtist?.second ?: 0,
+        topArtistSong = topArtist?.let { a -> log.lastOrNull { artistOf(it.artist) == a.first }?.let { byId[it.songId] } },
+        topSong = topEv?.let { byId[it.songId] }, topSongTitle = topEv?.title ?: "-",
+        topSongArtist = topEv?.artist ?: "-", topSongPlays = songs.firstOrNull()?.value ?: 0,
+        artists = artists,
+        songs = songs.mapNotNull { e -> log.lastOrNull { it.songId == e.key }?.let { it.title to e.value } },
+        plays = log.size, distinct = distinct, need = need,
+        code = if (ok) "NFY" + SimpleDateFormat("yyyy-MM", Locale.US).format(Date()) + " " + uid else "NFY-NOTYET $uid"
+    )
+}
+
+@Composable
+fun RecapScreen(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
+    val d = remember { buildRecap(holder, store) }
+    var stories by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {}) {
+        if (stories) Stories(d, onClose) else ScratchStage(d, onClose) { stories = true }
+    }
+}
+
+@Composable
+fun ScratchLayer(modifier: Modifier, onRevealed: () -> Unit) {
+    var pts by remember { mutableStateOf(listOf<Offset>()) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var hit by remember { mutableStateOf(setOf<Int>()) }
+    var done by remember { mutableStateOf(false) }
+    Canvas(
+        modifier
+            .onSizeChanged { size = it }
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    val p = change.position
+                    if (pts.isEmpty() || (pts.last() - p).getDistance() > 10f) {
+                        pts = pts + p
+                        hit = hit + ((p.x / 60).toInt() * 1000 + (p.y / 60).toInt())
+                    }
+                }
+            }
+    ) {
+        drawRect(Brush.linearGradient(listOf(Color(0xFFE8E8EE), Color(0xFF9A9AA6), Color(0xFFD9D9E0))))
+        for (p in pts) drawCircle(Color.Transparent, radius = 44f, center = p, blendMode = BlendMode.Clear)
+    }
+    val total = maxOf(1, (size.width / 60) * (size.height / 60))
+    LaunchedEffect(hit.size) {
+        if (!done && hit.size > total * 0.3f) {
+            done = true
+            onRevealed()
+        }
+    }
+}
+
+@Composable
+fun Barcode(code: String, modifier: Modifier, color: Color) {
+    Canvas(modifier) {
+        val rnd = java.util.Random(code.hashCode().toLong())
+        var x = 0f
+        var bar = true
+        while (x < size.width) {
+            val w = (1 + rnd.nextInt(4)) * 2.5f
+            if (bar) drawRect(color, Offset(x, 0f), Size(minOf(w, size.width - x), size.height))
+            x += w
+            bar = !bar
+        }
+    }
+}
+
+@Composable
+fun ScratchStage(d: RecapData, onClose: () -> Unit, onStories: () -> Unit) {
+    var revealed by remember { mutableStateOf(false) }
+    var stamped by remember { mutableStateOf(false) }
+    LaunchedEffect(revealed) {
+        if (revealed) {
+            delay(1900)
+            stamped = true
+        }
+    }
+    val ok = d.need == 0
+    val green = Color(0xFF3DDC84)
+    val red = Color(0xFFFF4D4D)
+    val tr = rememberInfiniteTransition(label = "scan")
+    val sy by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "sy")
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .pointerInput(stamped) { detectTapGestures { if (stamped && ok) onStories() } }
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF2E2E34))) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Barcode(
+                    d.code, Modifier.fillMaxWidth().weight(1f),
+                    if (!stamped) Color.White else if (ok) green else red
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(d.code, color = Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            }
+            if (revealed && !stamped) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .offset { IntOffset(0, (sy * 170.dp.toPx()).roundToInt()) }
+                        .background(green)
+                )
+            }
+            if (stamped) {
+                Text(
+                    if (ok) "VERIFIED" else "INVALID",
+                    color = if (ok) green else red,
+                    fontSize = 32.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .rotate(-8f)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                        .border(3.dp, if (ok) green else red, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                )
+            }
+            if (!revealed) ScratchLayer(Modifier.fillMaxSize()) { revealed = true }
+        }
+        Spacer(Modifier.height(22.dp))
+        when {
+            !revealed -> Text("scratch!", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            !stamped -> Text("scanning...", color = Muted, fontFamily = FontFamily.Monospace)
+            ok -> Text("tap to continue", color = Muted, fontFamily = FontFamily.Monospace)
+            else -> {
+                Text("come back later", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "when you've played ${d.need} more song${if (d.need == 1) "" else "s"} this month",
+                    color = Muted, textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+                TextButton(onClick = onClose) { Text("Close") }
+            }
+        }
+    }
+    Box(Modifier.statusBarsPadding().padding(8.dp)) {
+        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
+    }
+}
+
+@Composable
+fun FadeIn(delayMs: Int = 0, content: @Composable () -> Unit) {
+    var on by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(delayMs.toLong())
+        on = true
+    }
+    val a by animateFloatAsState(if (on) 1f else 0f, tween(600), label = "fi")
+    val y by animateFloatAsState(if (on) 0f else 24f, tween(600), label = "fy")
+    Box(Modifier.graphicsLayer { alpha = a; translationY = y }) { content() }
+}
+
+@Composable
+fun RT(text: String, size: Int, weight: FontWeight = FontWeight.Bold, color: Color = Color.White) {
+    Text(text, color = color, fontSize = size.sp, fontWeight = weight, lineHeight = (size + 6).sp)
+    Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+fun RollText(target: Int, size: Int, fmt: (Int) -> String) {
+    var go by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { go = true }
+    val v by animateIntAsState(if (go) target else 0, tween(1400), label = "roll")
+    RT(fmt(v), size)
+}
+
+@Composable
+fun Stories(d: RecapData, onClose: () -> Unit) {
+    var page by remember { mutableIntStateOf(0) }
+    val last = 7
+    val c1 = when (page) {
+        4 -> Color(0xFF1B3A6B)
+        5, 6, 7 -> Color(0xFF6B2A2A)
+        else -> Color(0xFF151515)
+    }
+    val c2 = when (page) {
+        4 -> Color(0xFF0B1B3A)
+        5, 6, 7 -> Color(0xFF2A1010)
+        else -> Color.Black
+    }
+    val top by animateColorAsState(c1, tween(600), label = "t")
+    val bot by animateColorAsState(c2, tween(600), label = "b")
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(top, bot)))
+            .pointerInput(Unit) { detectTapGestures { if (page < last) page++ else onClose() } }
+    ) {
+        Crossfade(page, animationSpec = tween(400), label = "page") { p ->
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                when (p) {
+                    0 -> FadeIn { RT("hey, $USER_NAME!", 36) }
+                    1 -> {
+                        FadeIn { RT("$USER_NAME you started your journey in Melody on", 20) }
+                        FadeIn(300) { RT(d.joined, 36) }
+                        FadeIn(800) { RT("and you have been listening to music in total time of", 20) }
+                        FadeIn(1300) { RollText(d.totalMins, 36) { "${it / 60}h ${it % 60}m" } }
+                        FadeIn(2000) { RT("so long, partners!", 18, FontWeight.Medium, Muted) }
+                    }
+                    2 -> {
+                        FadeIn { RT("${d.monthName} is", 26) }
+                        FadeIn(300) { RollText(d.pct, 68) { "$it%" } }
+                        FadeIn(900) {
+                            val p2 by animateFloatAsState(d.pct / 100f, tween(1400), label = "pb")
+                            Column {
+                                Box(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))) {
+                                    Box(
+                                        Modifier.fillMaxWidth(p2).fillMaxHeight().clip(CircleShape)
+                                            .background(Brush.horizontalGradient(listOf(Color(0xFF3DDC84), Color(0xFFD7F36B))))
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text("out of 100%", color = Muted, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    3 -> {
+                        FadeIn { RT("and at this time,", 22) }
+                        FadeIn(300) { RT(d.dayName.uppercase(), 44, FontWeight.Black) }
+                        FadeIn(800) { RT("is your favourite day to listen to music", 18, FontWeight.Medium, Muted) }
+                        FadeIn(1400) { RT("${d.dayMins} minutes", 26) }
+                        FadeIn(1800) { RT("nothing else comes close!", 18, FontWeight.Medium, Muted) }
+                    }
+                    4 -> {
+                        FadeIn { ArtImage(d.topArtistSong, 170.dp, 85.dp) }
+                        Spacer(Modifier.height(20.dp))
+                        FadeIn(300) { RT("Recognize this artist?", 28) }
+                        FadeIn(700) { RT("that's your favorite this month!", 16, FontWeight.Medium, Muted) }
+                        FadeIn(1100) { RT(d.topArtist, 40) }
+                        FadeIn(1400) { RT("${d.topArtistPlays} x Plays", 20) }
+                    }
+                    5 -> {
+                        FadeIn { RT("Hear the melody..", 28) }
+                        FadeIn(300) { ArtImage(d.topSong, 220.dp, 28.dp) }
+                        Spacer(Modifier.height(16.dp))
+                        FadeIn(700) { RT("${d.topSongTitle} by ${d.topSongArtist}", 24) }
+                        FadeIn(1200) { RT("${d.topSongPlays} Plays!", 34) }
+                        FadeIn(1500) { RT("Your favourite song this month!!!", 16, FontWeight.Medium, Muted) }
+                    }
+                    6 -> {
+                        RT("Let's see your bill", 26)
+                        val ink = Color(0xFF222222)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFEFEBDD)).padding(18.dp)
+                        ) {
+                            val mono = FontFamily.Monospace
+                            Text("MELODY", color = ink, fontFamily = mono, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text("${d.monthName} recap", color = ink, fontFamily = mono, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text("--------------------------------", color = ink, fontFamily = mono, fontSize = 12.sp, maxLines = 1)
+                            Text("Top Artist", color = ink, fontFamily = mono, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            d.artists.take(7).forEachIndexed { i, a ->
+                                Row {
+                                    Text("${i + 1}x ${a.first}", color = ink, fontFamily = mono, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${a.second} plays", color = ink, fontFamily = mono, fontSize = 12.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text("Top Music", color = ink, fontFamily = mono, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            d.songs.take(7).forEachIndexed { i, s ->
+                                Row {
+                                    Text("${i + 1}x ${s.first}", color = ink, fontFamily = mono, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${s.second} plays", color = ink, fontFamily = mono, fontSize = 12.sp)
+                                }
+                            }
+                            Text("--------------------------------", color = ink, fontFamily = mono, fontSize = 12.sp, maxLines = 1)
+                            Text("Total : ${d.totalMins / 60}h ${d.totalMins % 60}m playtime", color = ink, fontFamily = mono, fontSize = 12.sp)
+                            Text("${d.plays} plays - ${d.distinct} songs - ${d.artists.size} artists", color = Color(0xFF777777), fontFamily = mono, fontSize = 11.sp)
+                            Text("END OF LINE", color = ink, fontFamily = mono, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center)
+                        }
+                    }
+                    else -> {
+                        FadeIn { RT("That's your ${d.monthName} recap!", 38) }
+                        FadeIn(800) { RT("TAP TO FINISH", 14, FontWeight.Medium, Muted) }
+                    }
+                }
+            }
+        }
+    }
+}
