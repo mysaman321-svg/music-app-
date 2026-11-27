@@ -257,9 +257,23 @@ fun SongRow(song: Song, rank: Int?, active: Boolean, onClick: () -> Unit) {
 fun SearchScreen(holder: PlayerHolder) {
     var q by remember { mutableStateOf("") }
     val songs = holder.songs
-    val results = remember(q, songs) {
+    val local = remember(q, songs) {
         if (q.isBlank()) emptyList()
         else songs.filter { it.title.contains(q, true) || it.artist.contains(q, true) }
+    }
+    var online by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(q) {
+        val query = q.trim()
+        if (query.length < 2) {
+            online = emptyList()
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = true
+        delay(350)
+        online = Jamendo.search(query)
+        loading = false
     }
     val currentId = holder.current?.id
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -284,8 +298,32 @@ fun SearchScreen(holder: PlayerHolder) {
             }
         )
         LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 210.dp)) {
-            itemsIndexed(results, key = { _, s -> s.id }) { i, s ->
-                SongRow(s, null, currentId == s.id) { holder.playFrom(results, i) }
+            if (local.isNotEmpty()) {
+                item { SectionTitle("On this phone") }
+                itemsIndexed(local, key = { _, s -> "l${s.id}" }) { i, s ->
+                    SongRow(s, null, currentId == s.id) { holder.playFrom(local, i) }
+                }
+            }
+            if (online.isNotEmpty()) {
+                item { SectionTitle("Online") }
+                itemsIndexed(online, key = { _, s -> "o${s.id}" }) { i, s ->
+                    SongRow(s, null, currentId == s.id) { holder.playFrom(online, i) }
+                }
+            }
+            if (loading) {
+                item {
+                    Text(
+                        "Searching...", color = Muted, fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                    )
+                }
+            } else if (q.trim().length >= 2 && local.isEmpty() && online.isEmpty()) {
+                item {
+                    Text(
+                        "No results", color = Muted, fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                    )
+                }
             }
         }
     }
@@ -293,7 +331,8 @@ fun SearchScreen(holder: PlayerHolder) {
 
 @Composable
 fun LibraryScreen(holder: PlayerHolder, store: Store) {
-    val liked = holder.songs.filter { it.id in store.liked }
+    val byId = remember(holder.songs, store.onlineSongs) { holder.songs.associateBy { it.id } + store.onlineSongs }
+    val liked = store.liked.mapNotNull { byId[it] }
     val currentId = holder.current?.id
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
