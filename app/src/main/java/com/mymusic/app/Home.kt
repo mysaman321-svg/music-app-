@@ -43,30 +43,7 @@ private class RowDef(
     val order: String,
     val tags: String? = null,
     val fuzzy: Boolean = false
-)
 
-private val HOME_ROWS = listOf(
-    RowDef("Popular this week", "popularity_week"),
-    RowDef("All time hits", "popularity_total"),
-    RowDef("New releases", "releasedate"),
-    RowDef("Desi vibes", "popularity_month", "indian+hindi+bollywood", true),
-    RowDef("Hip-Hop", "popularity_month", "hiphop"),
-    RowDef("Lofi", "popularity_month", "lofi"),
-    RowDef("Chill", "popularity_month", "chillout"),
-    RowDef("Electronic", "popularity_month", "electronic"),
-    RowDef("Pop", "popularity_month", "pop"),
-    RowDef("Rock", "popularity_month", "rock"),
-    RowDef("Indie", "popularity_month", "indie"),
-    RowDef("Romantic", "popularity_month", "romantic+love", true),
-    RowDef("Workout", "popularity_month", "energetic+workout", true),
-    RowDef("Audius Trending", "popularity_week", "audius:"),
-    RowDef("Hindi on Audius", "popularity_week", "audius-search:hindi"),
-    RowDef("Punjabi on Audius", "popularity_week", "audius-search:punjabi"),
-    RowDef("Hip-Hop on Audius", "popularity_month", "audius:Hip-Hop/Rap"),
-    RowDef("Electronic on Audius", "popularity_month", "audius:Electronic"),
-    RowDef("Lo-Fi on Audius", "popularity_month", "audius:Lo-Fi"),
-    RowDef("Pop on Audius", "popularity_month", "audius:Pop")
-)
 
 @Composable
 fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
