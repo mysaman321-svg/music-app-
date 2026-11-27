@@ -1,19 +1,18 @@
 package com.mymusic.app
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-
 object Sources {
-    // Asks both servers at the same time, merges, removes duplicates.
-    private suspend fun both(q: String): List<Song> = coroutineScope {
-        val a = async { CloudflareApi.search(q) }
-        val b = async { GithubApi.search(q) }
-        val seen = HashSet<Long>()
-        (a.await() + b.await()).filter { seen.add(it.id) }
+    // fuzzy = true: genre or mood row, keep everything the API returns.
+    // fuzzy = false: artist row, keep only songs whose title or artist matches.
+    suspend fun row(order: String, tags: String?, fuzzy: Boolean): List<Song> {
+        val q = tags ?: order
+        val all = GithubApi.search(q)
+        if (fuzzy) return all
+        val words = q.lowercase().split(" ").filter { it.length > 2 }
+        return all.filter { s ->
+            val text = (s.artist + " " + s.title).lowercase()
+            words.all { w -> text.contains(w) }
+        }
     }
 
-    suspend fun row(order: String, tags: String?, fuzzy: Boolean): List<Song> =
-        both(tags ?: order)
-
-    suspend fun search(q: String): List<Song> = both(q)
+    suspend fun search(q: String): List<Song> = GithubApi.search(q)
 }
