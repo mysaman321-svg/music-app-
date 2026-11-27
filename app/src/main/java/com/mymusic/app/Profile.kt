@@ -70,7 +70,7 @@ fun StatCard(modifier: Modifier, big: String, label: String) {
 }
 
 @Composable
-fun ProfileScreen(holder: PlayerHolder, store: Store) {
+fun ProfileScreen(holder: PlayerHolder, store: Store, onStats: () -> Unit, onRecap: () -> Unit) {
     val ctx = LocalContext.current
     val h = store.seconds / 3600
     val m = (store.seconds % 3600) / 60
@@ -89,10 +89,30 @@ fun ProfileScreen(holder: PlayerHolder, store: Store) {
             Text("Melody", color = Muted, fontSize = 15.sp)
             Spacer(Modifier.height(18.dp))
             StatCard(Modifier.fillMaxWidth(), listening, "Total listening time")
+            Text(
+                "View Stats >", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp, start = 4.dp).clickable(onClick = onStats)
+            )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard(Modifier.weight(1f), "$totalPlays", "Songs played")
                 StatCard(Modifier.weight(1f), "${holder.songs.size}", "Songs on phone")
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF3B2A8F), Color(0xFF6C4DE0))))
+                    .clickable(onClick = onRecap)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Monthly recap", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Scratch your card to see this month", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                }
+                Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.height(26.dp))
             Text("Socials", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
