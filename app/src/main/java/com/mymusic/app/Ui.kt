@@ -73,7 +73,11 @@ fun fmt(ms: Long): String {
 fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var showPlayer by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
+    var showRecap by remember { mutableStateOf(false) }
     BackHandler(enabled = showPlayer) { showPlayer = false }
+    BackHandler(enabled = showStats) { showStats = false }
+    BackHandler(enabled = showRecap) { showRecap = false }
 
     LaunchedEffect(granted) {
         if (granted) holder.loadSongs()
@@ -94,7 +98,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     0 -> HomeV2(holder, store) { tab = 3 }
                     1 -> SearchScreen(holder)
                     2 -> LibraryScreen(holder, store)
-                    else -> ProfileScreen(holder, store)
+                    else -> ProfileScreen(holder, store, { showStats = true }, { showRecap = true })
                 }
             }
             Column(
@@ -115,6 +119,20 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     }
                 }
                 NavBar(tab) { tab = it }
+            }
+            AnimatedVisibility(
+                visible = showStats,
+                enter = fadeIn(tween(250)) + slideInVertically(tween(350)) { it / 8 },
+                exit = fadeOut(tween(200))
+            ) {
+                StatsScreen(holder, store) { showStats = false }
+            }
+            AnimatedVisibility(
+                visible = showRecap,
+                enter = fadeIn(tween(300)),
+                exit = fadeOut(tween(200))
+            ) {
+                RecapScreen(holder, store) { showRecap = false }
             }
             AnimatedVisibility(
                 visible = showPlayer,
@@ -256,6 +274,8 @@ fun SongRow(song: Song, rank: Int?, active: Boolean, onClick: () -> Unit) {
 @Composable
 fun SearchScreen(holder: PlayerHolder) {
     var q by remember { mutableStateOf("") }
+    var mood by remember { mutableStateOf<Mood?>(null) }
+    BackHandler(enabled = mood != null) { mood = null }
     val songs = holder.songs
     val local = remember(q, songs) {
         if (q.isBlank()) emptyList()
@@ -298,6 +318,35 @@ fun SearchScreen(holder: PlayerHolder) {
             }
         )
         LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 210.dp)) {
+            if (q.isBlank()) {
+                val m = mood
+                if (m == null) {
+                    item { SectionTitle("Moods & moments") }
+                    itemsIndexed(MOODS.chunked(2)) { _, pair ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { x -> MoodTile(x, Modifier.weight(1f)) { mood = x } }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    val ms = moodSongs(m, songs)
+                    item { SectionTitle(m.name) }
+                    if (ms.isEmpty()) {
+                        item {
+                            Text(
+                                "No songs on your phone match this mood yet.", color = Muted,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                    itemsIndexed(ms, key = { _, s -> "m${s.id}" }) { i, s ->
+                        SongRow(s, null, currentId == s.id) { holder.playFrom(ms, i) }
+                    }
+                }
+            }
             if (local.isNotEmpty()) {
                 item { SectionTitle("On this phone") }
                 itemsIndexed(local, key = { _, s -> "l${s.id}" }) { i, s ->
@@ -325,61 +374,6 @@ fun SearchScreen(holder: PlayerHolder) {
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun LibraryScreen(holder: PlayerHolder, store: Store) {
-    val byId = remember(holder.songs, store.onlineSongs) { holder.songs.associateBy { it.id } + store.onlineSongs }
-    val liked = store.liked.mapNotNull { byId[it] }
-    val currentId = holder.current?.id
-    LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 210.dp)
-    ) {
-        item { ScreenTitle("Library") }
-        item {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { if (liked.isNotEmpty()) holder.playFrom(liked, 0) }
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(110.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(listOf(Color(0xFFB59A62), Color(0xFF6B5B3A)))
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Favorite, null,
-                        tint = Color.White, modifier = Modifier.size(48.dp)
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text("Liked songs", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${liked.size} songs", color = Muted, fontSize = 14.sp)
-                }
-            }
-        }
-        if (liked.isEmpty()) {
-            item {
-                Text(
-                    "Tap the heart on the player to like a song.", color = Muted,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-            }
-        }
-        itemsIndexed(liked, key = { _, s -> s.id }) { i, s ->
-            SongRow(s, null, currentId == s.id) { holder.playFrom(liked, i) }
         }
     }
 }
