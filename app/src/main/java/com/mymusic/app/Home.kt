@@ -52,7 +52,7 @@ private val HOME_ROWS = listOf(
     RowDef("Hip-Hop", "q", "hip hop"),
     RowDef("Bollywood hits", "q", "bollywood hits"),
     RowDef("Punjabi hits", "q", "punjabi hits")
-
+)
 class DiscoverRow(val title: String, val songs: List<Song>)
 
 private class RowDef(
