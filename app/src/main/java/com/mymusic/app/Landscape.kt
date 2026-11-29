@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,22 +24,28 @@ fun LandscapePlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val duration = maxOf(holder.durationMs, 1L)
     val liked = song != null && song.id in store.liked
 
-    Row(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
+    var editing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("landscape_ui", 0) }
+    var swap by remember { mutableStateOf(prefs.getBoolean("swap", false)) }
+    var dim by remember { mutableFloatStateOf(prefs.getFloat("dim", 0.92f)) }
+    fun save() {
+        prefs.edit().putBoolean("swap", swap).putFloat("dim", dim).apply()
+    }
+
+    val songSide: @Composable RowScope.() -> Unit = {
         BoxWithConstraints(
             Modifier.weight(1f).fillMaxHeight().clipToBounds(),
             contentAlignment = Alignment.Center
         ) {
             ArtImage(song, maxOf(maxWidth, maxHeight), 0.dp)
             Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f)))
-                )
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = dim)))
+                    )
+                    .onHold { editing = true }
             )
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart)) {
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White)
@@ -88,12 +95,42 @@ fun LandscapePlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 }
             }
         }
+    }
+    val panelSide: @Composable RowScope.() -> Unit = {
         BedsidePanels(
             holder.isPlaying,
             vertical = true,
-            modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 8.dp)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(horizontal = 8.dp)
+                .onHold { editing = true }
         ) {
             LyricsPanel(song, holder.positionMs, Modifier.fillMaxSize()) { holder.seekTo(it) }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            if (swap) {
+                panelSide()
+                songSide()
+            } else {
+                songSide()
+                panelSide()
+            }
+        }
+        EditSheet(
+            visible = editing,
+            onClose = { editing = false },
+            onReset = {
+                swap = false
+                dim = 0.92f
+                save()
+            }
+        ) {
+            EditSwitch("Panels on left", swap) { swap = it; save() }
+            EditSlider("Art darkness", dim, 0.4f..1f, { dim = it }) { save() }
         }
     }
 }
