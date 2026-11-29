@@ -1,8 +1,12 @@
 package com.mymusic.app
 
 import android.net.Uri
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,27 +20,56 @@ private const val GITHUB_API_BASE = "https://jiosaavnapi-5pgx.onrender.com"
 
 object GithubApi {
     private const val TTL_MS = 10 * 60 * 1000L
+    private const val AWAKE_MS = 10 * 60 * 1000L
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Song>>>()
 
-    // Call this once when the app opens. It wakes the sleeping server
-    // in the background and ignores any result.
-    fun wake() {
-        Thread {
-            var conn: HttpURLConnection? = null
-            try {
-                conn = URL("$GITHUB_API_BASE/").openConnection() as HttpURLConnection
-                conn.connectTimeout = 90000
-                conn.readTimeout = 90000
-                conn.responseCode
-            } catch (e: Exception) {
-            } finally {
-                conn?.disconnect()
+    private val wakeLock = Mutex()
+    @Volatile private var lastAwakeAt = 0L
+
+    // Reason for the last failure, so the UI can show it instead of a blank list.
+    @Volatile var lastError: String? = null
+        private set
+
+    private fun isAwake() = System.currentTimeMillis() - lastAwakeAt < AWAKE_MS
+
+    // Waits until the server really answers. Safe to call many times at once.
+    suspend fun ensureAwake(): Boolean = withContext(Dispatchers.IO) {
+        if (isAwake()) return@withContext true
+        wakeLock.withLock {
+            if (isAwake()) return@withLock true
+            var tries = 0
+            while (tries < 4) {
+                tries++
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = URL("$GITHUB_API_BASE/").openConnection() as HttpURLConnection
+                    conn.connectTimeout = 30000
+                    conn.readTimeout = 60000
+                    val code = conn.responseCode
+                    // Any reply at all means the server is up.
+                    if (code in 100..599) {
+                        lastAwakeAt = System.currentTimeMillis()
+                        return@withLock true
+                    }
+                } catch (e: Exception) {
+                    lastError = "Server is waking up: ${e.javaClass.simpleName}"
+                } finally {
+                    conn?.disconnect()
+                }
+                delay(2000)
             }
-        }.start()
+            false
+        }
+    }
+
+    // Call once when the app opens. Starts the wake-up in the background.
+    fun wake() {
+        CoroutineScope(Dispatchers.IO).launch { ensureAwake() }
     }
 
     // Search by song name, or paste a song / album / playlist link as the query.
     suspend fun search(query: String): List<Song> {
+        ensureAwake()
         val q = URLEncoder.encode(query.trim(), "UTF-8")
         return get("$GITHUB_API_BASE/result/?query=$q")
     }
@@ -91,28 +124,36 @@ object GithubApi {
         if (hit != null && System.currentTimeMillis() - hit.first < TTL_MS) {
             return@withContext hit.second
         }
+        lastError = null
         var attempt = 0
-        while (attempt < 3) {
+        while (attempt < 4) {
             attempt++
             var conn: HttpURLConnection? = null
             try {
                 conn = URL(url).openConnection() as HttpURLConnection
-                // Free Render servers sleep when unused, so the first call can be slow.
-                conn.connectTimeout = 40000
-                conn.readTimeout = 70000
-                if (conn.responseCode == 200) {
+                conn.connectTimeout = 30000
+                conn.readTimeout = 60000
+                val code = conn.responseCode
+                if (code == 200) {
                     val text = conn.inputStream.bufferedReader().use { it.readText() }.trim()
                     val out = parse(text)
                     if (out.isNotEmpty()) {
                         cache[url] = System.currentTimeMillis() to out
+                        lastAwakeAt = System.currentTimeMillis()
                         return@withContext out
                     }
+                    lastError = "Server replied but no songs were found"
+                } else {
+                    lastError = "Server error $code"
+                    lastAwakeAt = 0L
                 }
             } catch (e: Exception) {
+                lastError = "Connection failed: ${e.javaClass.simpleName}"
+                lastAwakeAt = 0L
             } finally {
                 conn?.disconnect()
             }
-            if (attempt < 3) delay(4000)
+            if (attempt < 4) delay(3000)
         }
         hit?.second ?: emptyList()
     }
