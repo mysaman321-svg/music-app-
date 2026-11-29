@@ -1,10 +1,20 @@
 package com.mymusic.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,18 +29,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Full screen: big art on top, moving dots, buttons on the right.
+// Full screen player. Long press to edit it. Swipe the art to change song.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PosterPlayer(
     holder: PlayerHolder,
     store: Store,
     onClose: () -> Unit,
+    editing: Boolean,
+    onEditing: (Boolean) -> Unit,
     picker: @Composable () -> Unit
 ) {
     val song = holder.current
@@ -39,8 +53,27 @@ fun PosterPlayer(
     val duration = maxOf(holder.durationMs, 1L)
     val liked = song != null && song.id in store.liked
     val config = LocalConfiguration.current
-    val artSize = minOf(config.screenWidthDp.dp, config.screenHeightDp.dp * 0.48f)
     var showLyrics by remember { mutableStateOf(false) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val shift by animateFloatAsState(drag, spring(stiffness = Spring.StiffnessMediumLow), label = "shift")
+
+    // Edit settings, saved on the phone.
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("poster_ui", 0) }
+    var artPart by remember { mutableFloatStateOf(prefs.getFloat("art", 0.46f)) }
+    var corner by remember { mutableFloatStateOf(prefs.getFloat("corner", 56f)) }
+    var colour by remember { mutableFloatStateOf(prefs.getFloat("colour", 1f)) }
+    var zoomOn by remember { mutableStateOf(prefs.getBoolean("zoom", true)) }
+    var dotsOn by remember { mutableStateOf(prefs.getBoolean("dots", true)) }
+    var buttonsLeft by remember { mutableStateOf(prefs.getBoolean("left", false)) }
+    fun save() {
+        prefs.edit()
+            .putFloat("art", artPart).putFloat("corner", corner).putFloat("colour", colour)
+            .putBoolean("zoom", zoomOn).putBoolean("dots", dotsOn).putBoolean("left", buttonsLeft)
+            .apply()
+    }
+    val artWidth = config.screenWidthDp.dp
+    val artHeight = config.screenHeightDp.dp * artPart
 
     val motion = rememberInfiniteTransition(label = "poster")
     val zoom by motion.animateFloat(
@@ -49,27 +82,48 @@ fun PosterPlayer(
         label = "zoom"
     )
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .background(Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.35f)))),
+            .background(
+                Brush.verticalGradient(
+                    listOf(tint.copy(alpha = colour), tint.copy(alpha = colour * 0.35f))
+                )
+            )
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { onEditing(true) }) },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box {
             Box(
                 Modifier
-                    .size(artSize)
-                    .clip(RoundedCornerShape(bottomStart = 56.dp, bottomEnd = 56.dp))
-            ) {
-                ArtImage(
-                    song, artSize, 0.dp,
-                    Modifier.graphicsLayer {
-                        val s = if (holder.isPlaying) zoom else 1f
-                        scaleX = s
-                        scaleY = s
+                    .fillMaxWidth()
+                    .height(artHeight)
+                    .onHold { onEditing(true) }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (drag < -180f) holder.next()
+                                if (drag > 180f) holder.prev()
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f }
+                        ) { _, amount -> drag += amount }
                     }
-                )
+                    .graphicsLayer { translationX = shift }
+                    .clip(RoundedCornerShape(bottomStart = corner.dp, bottomEnd = corner.dp))
+            ) {
+                Crossfade(song, animationSpec = tween(500), label = "art") { shown ->
+                    ArtImage(
+                        shown, maxOf(artWidth, artHeight), 0.dp,
+                        Modifier.graphicsLayer {
+                            val z = if (zoomOn && holder.isPlaying) zoom else 1f
+                            scaleX = z
+                            scaleY = z
+                        }
+                    )
+                }
             }
             IconButton(
                 onClick = onClose,
@@ -79,18 +133,18 @@ fun PosterPlayer(
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White)
             }
         }
-        Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) { picker() }
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .onHold { onEditing(true) }
                 .clickable { showLyrics = !showLyrics }
                 .padding(horizontal = 28.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             if (showLyrics) {
                 LyricsPanel(song, holder.positionMs, Modifier.fillMaxSize()) { holder.seekTo(it) }
-            } else {
+            } else if (dotsOn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     repeat(3) { i ->
                         val a by motion.animateFloat(
@@ -119,6 +173,22 @@ fun PosterPlayer(
                 .padding(start = 24.dp, end = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.Bottom
         ) {
+            val buttons: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PosterButton(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
+                        if (song != null) store.toggleLike(song.id)
+                    }
+                    PosterButton(Icons.Rounded.SkipPrevious) { holder.prev() }
+                    PosterButton(if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
+                        holder.toggle()
+                    }
+                    PosterButton(Icons.Rounded.SkipNext) { holder.next() }
+                }
+            }
+            if (buttonsLeft) {
+                buttons()
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     song?.artist ?: "", color = Color.White.copy(alpha = 0.7f),
@@ -144,18 +214,35 @@ fun PosterPlayer(
                     Text(fmt(duration), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PosterButton(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
-                    if (song != null) store.toggleLike(song.id)
-                }
-                PosterButton(Icons.Rounded.SkipPrevious) { holder.prev() }
-                PosterButton(if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
-                    holder.toggle()
-                }
-                PosterButton(Icons.Rounded.SkipNext) { holder.next() }
+            if (!buttonsLeft) {
+                Spacer(Modifier.width(14.dp))
+                buttons()
             }
         }
+    }
+
+    EditSheet(
+        visible = editing,
+        onClose = { onEditing(false) },
+        onReset = {
+            artPart = 0.46f
+            corner = 56f
+            colour = 1f
+            zoomOn = true
+            dotsOn = true
+            buttonsLeft = false
+            save()
+        }
+    ) {
+        picker()
+        Spacer(Modifier.height(12.dp))
+        EditSlider("Art size", artPart, 0.35f..0.55f, { artPart = it }) { save() }
+        EditSlider("Corner round", corner, 0f..90f, { corner = it }) { save() }
+        EditSlider("Background colour", colour, 0.2f..1f, { colour = it }) { save() }
+        EditSwitch("Art zoom", zoomOn) { zoomOn = it; save() }
+        EditSwitch("Moving dots", dotsOn) { dotsOn = it; save() }
+        EditSwitch("Buttons on left", buttonsLeft) { buttonsLeft = it; save() }
+    }
     }
 }
 
