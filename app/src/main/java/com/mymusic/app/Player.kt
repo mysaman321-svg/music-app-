@@ -144,6 +144,15 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("player_ui", 0) }
     var style by remember { mutableIntStateOf(prefs.getInt("style", 0)) }
+    if (style == 5) {
+        PosterPlayer(holder, store, onClose) {
+            StylePicker(style) {
+                style = it
+                prefs.edit().putInt("style", it).apply()
+            }
+        }
+        return
+    }
     val song = holder.current
     val bmp = rememberArt(song, 700)
     val tintTarget = remember(bmp) { bmp?.let { dominantColor(it) } ?: Color(0xFF1B1B26) }
