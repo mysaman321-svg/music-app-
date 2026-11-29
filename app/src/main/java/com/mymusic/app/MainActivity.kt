@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         holder = PlayerHolder(applicationContext, store)
         updateGranted()
         holder.connect()
-                GithubApi.wake()
+        HifiApi.wake()
         setContent {
             MelodyApp(holder, store, granted) { askPermissions() }
         }
