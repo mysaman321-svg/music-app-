@@ -157,19 +157,21 @@ fun PosterPlayer(
                         }
                         .clipToBounds()
                 ) {
-                    Crossfade(bmp, animationSpec = tween(700), label = "art") { shown ->
-                        if (shown != null) {
-                            Image(
-                                shown.asImageBitmap(), null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    val s = if (zoomOn && AppSettings.motion) 1f + 0.12f * zoom else 1f
-                                    scaleX = s
-                                    scaleY = s
-                                }
-                            )
-                        } else {
-                            ArtImage(song, artHeight, 0.dp)
+                    DoubleTapBox(holder, store, Modifier.fillMaxSize()) {
+                        Crossfade(bmp, animationSpec = tween(700), label = "art") { shown ->
+                            if (shown != null) {
+                                Image(
+                                    shown.asImageBitmap(), null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                                        val s = if (zoomOn && AppSettings.motion) 1f + 0.12f * zoom else 1f
+                                        scaleX = s
+                                        scaleY = s
+                                    }
+                                )
+                            } else {
+                                ArtImage(song, artHeight, 0.dp)
+                            }
                         }
                     }
                 }
