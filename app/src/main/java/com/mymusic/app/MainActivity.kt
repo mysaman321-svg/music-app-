@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         store = Store(this)
+        LogoSettings.load(this)
         holder = PlayerHolder(applicationContext, store)
         updateGranted()
         holder.connect()
