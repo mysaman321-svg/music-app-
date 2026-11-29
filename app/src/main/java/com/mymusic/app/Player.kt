@@ -61,7 +61,6 @@ fun MiniPlayer(holder: PlayerHolder, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
-            .swipeSong(holder)
             .fillMaxWidth()
             .clip(shape)
             .background(Glass)
@@ -148,11 +147,10 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
         label = "art"
     )
     var drag by remember { mutableFloatStateOf(0f) }
+    var showLyrics by remember { mutableStateOf(false) }
     val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp)
     val liked = song != null && song.id in store.liked
     val duration = maxOf(holder.durationMs, 1L)
-    var showAdd by remember { mutableStateOf(false) }
-    if (showAdd && song != null) AddToPlaylistDialog(store, song) { showAdd = false }
 
     Box(
         Modifier
@@ -211,10 +209,27 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         .background(Color.White.copy(alpha = 0.4f))
                 )
                 Spacer(Modifier.weight(1f))
-                Spacer(Modifier.size(48.dp))
+                Box(
+                    Modifier
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (showLyrics) 0.35f else 0.15f))
+                        .clickable { showLyrics = !showLyrics }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Lyrics", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.weight(1f))
-            ArtImage(song, artSize, 28.dp, Modifier.swipeSong(holder, 90f).scale(artScale))
+            if (showLyrics) {
+                LyricsPanel(
+                    song, holder.positionMs,
+                    Modifier.fillMaxWidth().height(artSize)
+                ) { holder.seekTo(it) }
+            } else {
+                ArtImage(song, artSize, 28.dp, Modifier.scale(artScale))
+            }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -225,12 +240,6 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     Text(
                         song?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = { showAdd = true }) {
-                    Icon(
-                        Icons.Rounded.PlaylistAdd, null,
-                        tint = Color.White, modifier = Modifier.size(28.dp)
                     )
                 }
                 IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
