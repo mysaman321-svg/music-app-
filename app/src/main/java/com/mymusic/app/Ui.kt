@@ -98,7 +98,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     0 -> HomeV2(holder, store) { tab = 3 }
                     1 -> SearchScreen(holder)
                     2 -> LibraryScreen(holder, store)
-                    else -> ProfileScreen(holder, store, { showStats = true }, { showRecap = true })
+                    else -> ProfileScreen(holder, store,.clickable { onStats() }  , { showRecap = true })
                 }
             }
             Column(
