@@ -54,7 +54,6 @@ class MainActivity : ComponentActivity() {
         holder = PlayerHolder(applicationContext, store)
         updateGranted()
         holder.connect()
-        GithubApi.wake()
         AppSettings.load(applicationContext)
         setContent {
             SettingsDrawer {
