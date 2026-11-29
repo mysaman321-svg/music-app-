@@ -31,10 +31,11 @@ fun Turntable(song: Song?, playing: Boolean, boxSize: Dp) {
     // The record speeds up on play and slows down softly on pause.
     var angle by remember { mutableFloatStateOf(0f) }
     var speed by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing) {
-        val target = if (playing) 110f else 0f
+    val pace = if (AppSettings.motion) AppSettings.recordSpeed else 0f
+    LaunchedEffect(playing, pace) {
+        val target = if (playing) 110f * pace else 0f
         var last = withFrameNanos { it }
-        while (playing || speed > 0f) {
+        while (target > 0f || speed > 0f) {
             val now = withFrameNanos { it }
             val dt = (now - last) / 1_000_000_000f
             last = now
