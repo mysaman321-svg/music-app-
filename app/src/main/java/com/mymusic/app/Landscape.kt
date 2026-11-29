@@ -45,8 +45,8 @@ fun LandscapePlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     .background(
                         Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = dim)))
                     )
-                    .onHold { editing = true }
             )
+            DoubleTapBox(holder, store, Modifier.fillMaxSize().onHold { editing = true }) {}
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart)) {
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White)
             }
