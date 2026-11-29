@@ -8,39 +8,52 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Shown automatically when the phone is rotated.
+// Shown when the phone is rotated: song on the left, bedside panels on the right.
 @Composable
 fun LandscapePlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val song = holder.current
-    val bmp = rememberArt(song, 400)
-    val tint = remember(bmp) { bmp?.let { dominantColor(it) } ?: Color(0xFF1B1B26) }
     val duration = maxOf(holder.durationMs, 1L)
-    val artSize = minOf(LocalConfiguration.current.screenHeightDp.dp - 80.dp, 300.dp)
     val liked = song != null && song.id in store.liked
-    var showLyrics by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).background(tint.copy(alpha = 0.45f))) {
-        Row(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        BoxWithConstraints(
+            Modifier.weight(1f).fillMaxHeight().clipToBounds(),
+            contentAlignment = Alignment.Center
         ) {
-            ArtImage(song, artSize, 24.dp)
-            Spacer(Modifier.width(24.dp))
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            ArtImage(song, maxOf(maxWidth, maxHeight), 0.dp)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f)))
+                )
+            )
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart)) {
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White)
+            }
+            Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showLyrics = !showLyrics }) {
-                        Text("Lyrics", color = Color.White)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            song?.title ?: "", color = Color.White, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            song?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
                     }
                     IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
                         Icon(
@@ -48,22 +61,6 @@ fun LandscapePlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                             tint = if (liked) Color(0xFFFF5C8A) else Color.White
                         )
                     }
-                }
-                if (showLyrics) {
-                    LyricsPanel(song, holder.positionMs, Modifier.fillMaxWidth().weight(1f)) {
-                        holder.seekTo(it)
-                    }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        song?.title ?: "", color = Color.White, fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        song?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.weight(1f))
                 }
                 Slider(
                     value = holder.positionMs.toFloat().coerceIn(0f, duration.toFloat()),
@@ -77,19 +74,26 @@ fun LandscapePlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     IconButton(onClick = { holder.prev() }) {
-                        Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(40.dp))
+                        Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(36.dp))
                     }
                     IconButton(onClick = { holder.toggle() }) {
                         Icon(
                             if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
-                            tint = Color.White, modifier = Modifier.size(40.dp)
+                            tint = Color.White, modifier = Modifier.size(36.dp)
                         )
                     }
                     IconButton(onClick = { holder.next() }) {
-                        Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(40.dp))
+                        Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(36.dp))
                     }
                 }
             }
+        }
+        BedsidePanels(
+            holder.isPlaying,
+            vertical = true,
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 8.dp)
+        ) {
+            LyricsPanel(song, holder.positionMs, Modifier.fillMaxSize()) { holder.seekTo(it) }
         }
     }
 }
