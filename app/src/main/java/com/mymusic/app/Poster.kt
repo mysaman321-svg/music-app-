@@ -101,13 +101,13 @@ fun PosterPlayer(
 
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
         // Blurred background made from the art.
-        if (tiny != null) {
+        if (tiny != null && AppSettings.blur) {
             Image(
                 tiny, null,
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val s = 1.3f + 0.2f * zoom
+                    val s = 1.3f + if (AppSettings.motion) 0.2f * zoom else 0f
                     scaleX = s
                     scaleY = s
                 }
@@ -163,7 +163,7 @@ fun PosterPlayer(
                                 shown.asImageBitmap(), null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    val s = if (zoomOn) 1f + 0.12f * zoom else 1f
+                                    val s = if (zoomOn && AppSettings.motion) 1f + 0.12f * zoom else 1f
                                     scaleX = s
                                     scaleY = s
                                 }
