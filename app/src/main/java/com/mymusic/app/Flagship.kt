@@ -1,0 +1,51 @@
+package com.mymusic.app
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+// Big album art with a soft glow that "breathes" while playing.
+@Composable
+fun FlagshipStage(song: Song?, playing: Boolean, boxSize: Dp) {
+    val breath = rememberInfiniteTransition(label = "breath")
+    val pulse by breath.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    val base by animateFloatAsState(
+        if (playing) 1f else 0.86f,
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
+        label = "art"
+    )
+    Box(Modifier.size(boxSize), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = if (playing) 0.4f + 0.6f * pulse else 0.2f
+                    scaleX = 1.15f
+                    scaleY = 1.15f
+                }
+                .background(
+                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent))
+                )
+        )
+        ArtImage(
+            song, boxSize * 0.94f, 28.dp,
+            Modifier.graphicsLayer {
+                val s = base + if (playing) 0.025f * pulse else 0f
+                scaleX = s
+                scaleY = s
+            }
+        )
+    }
+}
