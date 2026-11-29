@@ -165,3 +165,4 @@ private fun SettingCard(title: String, content: @Composable () -> Unit) {
         content()
     }
 }
+LogoPickerCard()
