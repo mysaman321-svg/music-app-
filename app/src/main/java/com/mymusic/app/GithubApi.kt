@@ -96,10 +96,10 @@ object GithubApi {
         val out = ArrayList<Song>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val sid = o.optString("songid")
-            val mp3 = o.optString("url")
-            if (sid.isEmpty() || mp3.isEmpty() || !seen.add(sid)) continue
-            val img = o.optString("image_url")
+            val sid = o.optString("songid").ifEmpty { o.optString("id") }
+val mp3 = o.optString("media_url").ifEmpty { o.optString("url") }
+...
+val img = o.optString("image_url").ifEmpty { o.optString("image") }
             val title = o.optString("title").ifEmpty { o.optString("song") }
             val artist = o.optString("singers").ifEmpty { "Unknown artist" }
             out.add(
