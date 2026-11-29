@@ -96,7 +96,7 @@ private fun Modifier.riseIn(delayMs: Int): Modifier = composed {
 }
 
 @Composable
-fun ProfileScreen(holder: PlayerHolder, store: Store) {
+fun ProfileScreen(holder: PlayerHolder, store: Store, onStats: () -> Unit, onRecap: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("melody_profile", Context.MODE_PRIVATE) }
     var name by remember { mutableStateOf(prefs.getString("name", "") ?: "") }
