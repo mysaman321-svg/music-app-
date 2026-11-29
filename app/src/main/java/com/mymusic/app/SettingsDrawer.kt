@@ -72,6 +72,7 @@ fun SettingsDrawer(content: @Composable () -> Unit) {
 
 @Composable
 private fun SettingsPanel(onClose: () -> Unit) {
+    val roundingTitle = "Cover rounding: " + AppSettings.rounding.toInt().toString()
     Column(
         Modifier
             .fillMaxWidth(0.86f)
@@ -94,16 +95,75 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 Icon(Icons.Rounded.Close, "Close", tint = Color.White)
             }
         }
-        SettingCard("Player style") {
+        DrawerCard("Player style") {
             StylePicker(AppSettings.style) {
                 AppSettings.style = it
                 AppSettings.save()
             }
         }
-        SettingCard("Cover rounding: ${AppSettings.rounding.toInt()}") {
+        DrawerCard(roundingTitle) {
             Text("Flagship style ke cover par", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
             EditSlider("", AppSettings.rounding, 0f..80f, { AppSettings.rounding = it }) {
                 AppSettings.save()
             }
         }
-        SettingCard("Ly
+        DrawerCard("Lyrics animation") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Glow", "Fill", "Slide").forEachIndexed { i, name ->
+                    val selected = AppSettings.lyricsStyle == i
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f))
+                            .clickable {
+                                AppSettings.lyricsStyle = i
+                                AppSettings.save()
+                            }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            name, color = if (selected) Color.Black else Color.White,
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+        DrawerCard("Animation") {
+            EditSwitch("Animations", AppSettings.motion) {
+                AppSettings.motion = it
+                AppSettings.save()
+            }
+            EditSlider("Record speed", AppSettings.recordSpeed, 0.3f..2f, { AppSettings.recordSpeed = it }) {
+                AppSettings.save()
+            }
+        }
+        DrawerCard("Background") {
+            EditSwitch("Blur art", AppSettings.blur) {
+                AppSettings.blur = it
+                AppSettings.save()
+            }
+        }
+        LogoPickerCard()
+        TextButton(onClick = { AppSettings.reset() }) {
+            Text("Reset settings", color = Color(0xFFFF5C8A))
+        }
+    }
+}
+
+@Composable
+private fun DrawerCard(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF1C1C22))
+            .padding(16.dp)
+    ) {
+        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        content()
+    }
+}
