@@ -95,7 +95,7 @@ object LogoSettings {
         prefs?.edit()?.putString("style", id)?.apply()
     }
 
-    fun setHue(h: Float) {
+    fun changeHue(h: Float) {
         hue = h
         prefs?.edit()?.putFloat("hue", h)?.apply()
     }
@@ -193,7 +193,7 @@ fun LogoPickerCard(modifier: Modifier = Modifier) {
                 Slider(
                     value = LogoSettings.hue,
                     onValueChange = {
-                        LogoSettings.setHue(it)
+                        LogoSettings.changeHue(it)
                         LogoSettings.select("custom")
                     },
                     valueRange = 0f..360f,
