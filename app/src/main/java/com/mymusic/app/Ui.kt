@@ -159,6 +159,33 @@ fun PermissionScreen(onAllow: () -> Unit) {
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
+                        Row(
+                    Modifier
+                        .padding(horizontal = 20.dp)
+                        .fillMaxWidth()
+                        .riseIn(300)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF3B2A8F), Color(0xFF6C4DE0))))
+                        .clickable(onClick = onRecap)
+                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Monthly recap", color = Color.White, fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Scratch your card to see this month",
+                            color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp
+                        )
+                    }
+                    Icon(
+                        Icons.Rounded.KeyboardArrowRight, null,
+                        tint = Color.White, modifier = Modifier.size(28.dp)
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
         Button(onClick = onAllow) { Text("Allow") }
     }
 }
