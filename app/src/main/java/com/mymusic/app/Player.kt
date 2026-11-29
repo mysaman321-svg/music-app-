@@ -1,6 +1,7 @@
 package com.mymusic.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -21,6 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -134,6 +137,13 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        LandscapePlayer(holder, store, onClose)
+        return
+    }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("player_ui", 0) }
+    var style by remember { mutableIntStateOf(prefs.getInt("style", 0)) }
     val song = holder.current
     val bmp = rememberArt(song, 700)
     val tintTarget = remember(bmp) { bmp?.let { dominantColor(it) } ?: Color(0xFF1B1B26) }
@@ -141,11 +151,6 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val tiny = remember(bmp) {
         bmp?.let { Bitmap.createScaledBitmap(it, 24, 24, true).asImageBitmap() }
     }
-    val artScale by animateFloatAsState(
-        if (holder.isPlaying) 1f else 0.86f,
-        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
-        label = "art"
-    )
     var drag by remember { mutableFloatStateOf(0f) }
     var showLyrics by remember { mutableStateOf(false) }
     val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp)
@@ -221,6 +226,12 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     Text("Lyrics", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            StylePicker(style) {
+                style = it
+                showLyrics = false
+                prefs.edit().putInt("style", it).apply()
+            }
             Spacer(Modifier.weight(1f))
             if (showLyrics) {
                 LyricsPanel(
@@ -228,7 +239,15 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     Modifier.fillMaxWidth().height(artSize)
                 ) { holder.seekTo(it) }
             } else {
-                ArtImage(song, artSize, 28.dp, Modifier.scale(artScale))
+                Crossfade(style, animationSpec = tween(400), label = "style") { st ->
+                    when (st) {
+                        1 -> Turntable(song, holder.isPlaying, artSize)
+                        2 -> LyricsStage(song, holder.positionMs, artSize) { holder.seekTo(it) }
+                        3 -> BedsideStage(song, holder.isPlaying, artSize)
+                        4 -> TimelineStage(song, holder.positionMs, duration, artSize) { holder.seekTo(it) }
+                        else -> FlagshipStage(song, holder.isPlaying, artSize)
+                    }
+                }
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -277,18 +296,28 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         tint = Color.White, modifier = Modifier.size(46.dp)
                     )
                 }
+                val press = remember { MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                val playScale by animateFloatAsState(
+                    if (pressed) 0.82f else 1f,
+                    spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
+                    label = "play"
+                )
                 Box(
                     Modifier
                         .size(78.dp)
+                        .scale(playScale)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .clickable { holder.toggle() },
+                        .clickable(interactionSource = press, indication = null) { holder.toggle() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
-                        tint = Color.Black, modifier = Modifier.size(46.dp)
-                    )
+                    Crossfade(holder.isPlaying, label = "icon") { playing ->
+                        Icon(
+                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
+                            tint = Color.Black, modifier = Modifier.size(46.dp)
+                        )
+                    }
                 }
                 IconButton(onClick = { holder.next() }, modifier = Modifier.size(64.dp)) {
                     Icon(
