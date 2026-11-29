@@ -46,8 +46,8 @@ object GithubApi {
                     conn.connectTimeout = 30000
                     conn.readTimeout = 60000
                     val code = conn.responseCode
-                    // Any reply at all means the server is up.
-                    if (code in 100..599) {
+                    // 502 / 503 means still waking, so only 200-499 counts as awake.
+                    if (code in 200..499) {
                         lastAwakeAt = System.currentTimeMillis()
                         return@withLock true
                     }
@@ -100,11 +100,10 @@ object GithubApi {
             val mp3 = o.optString("media_url").ifEmpty { o.optString("url") }
             if (sid.isEmpty() || mp3.isEmpty() || !seen.add(sid)) continue
             val img = o.optString("image_url").ifEmpty { o.optString("image") }
-val mp3 = o.optString("media_url").ifEmpty { o.optString("url") }
-...
-val img = o.optString("image_url").ifEmpty { o.optString("image") }
             val title = o.optString("title").ifEmpty { o.optString("song") }
-            val artist = o.optString("singers").ifEmpty { "Unknown artist" }
+            val artist = o.optString("singers")
+                .ifEmpty { o.optString("primary_artists") }
+                .ifEmpty { "Unknown artist" }
             out.add(
                 Song(
                     id = songId(sid),
