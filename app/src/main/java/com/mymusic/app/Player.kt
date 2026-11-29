@@ -1,4 +1,3 @@
-
 package com.mymusic.app
 
 import android.content.Intent
@@ -250,7 +249,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Box(Modifier.onHold { editing = true }) {
+            DoubleTapBox(holder, store, Modifier.onHold { editing = true }) {
                 if (showLyrics) {
                     LyricsPanel(
                         song, holder.positionMs,
