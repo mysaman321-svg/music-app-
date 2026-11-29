@@ -31,7 +31,7 @@ fun FlagshipStage(song: Song?, playing: Boolean, boxSize: Dp) {
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = if (playing) 0.4f + 0.6f * pulse else 0.2f
+                    alpha = if (playing && AppSettings.motion) 0.4f + 0.6f * pulse else 0.2f
                     scaleX = 1.15f
                     scaleY = 1.15f
                 }
@@ -40,9 +40,9 @@ fun FlagshipStage(song: Song?, playing: Boolean, boxSize: Dp) {
                 )
         )
         ArtImage(
-            song, boxSize * 0.94f, 28.dp,
+            song, boxSize * 0.94f, AppSettings.rounding.dp,
             Modifier.graphicsLayer {
-                val s = base + if (playing) 0.025f * pulse else 0f
+                val s = base + if (playing && AppSettings.motion) 0.025f * pulse else 0f
                 scaleX = s
                 scaleY = s
             }
