@@ -1,3 +1,4 @@
+
 package com.mymusic.app
 
 import android.content.Intent
@@ -142,14 +143,13 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
         return
     }
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("player_ui", 0) }
-    var style by remember { mutableIntStateOf(prefs.getInt("style", 0)) }
+    var style by AppSettings.styleState
     var editing by remember { mutableStateOf(false) }
     if (style == 5) {
         PosterPlayer(holder, store, onClose, editing, { editing = it }) {
             StylePicker(style) {
                 style = it
-                prefs.edit().putInt("style", it).apply()
+                AppSettings.save()
             }
         }
         return
@@ -195,7 +195,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             }
     ) {
         Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.55f * colour)))
-        if (tiny != null) {
+        if (tiny != null && AppSettings.blur) {
             Image(
                 bitmap = tiny,
                 contentDescription = null,
@@ -365,7 +365,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             StylePicker(style) {
                 style = it
                 showLyrics = false
-                prefs.edit().putInt("style", it).apply()
+                AppSettings.save()
             }
             Spacer(Modifier.height(12.dp))
             EditSlider("Style size", stageSize, 0.65f..1f, { stageSize = it }) { save() }
