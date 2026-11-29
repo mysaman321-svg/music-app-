@@ -1,5 +1,15 @@
 package com.mymusic.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +32,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 class LrcLine(val timeMs: Long, val text: String)
 class LyricsData(val synced: List<LrcLine>, val plain: String)
@@ -148,8 +159,13 @@ private fun SyncedLyrics(lines: List<LrcLine>, positionMs: Long, onSeek: (Long) 
         a
     }
     val state = rememberLazyListState()
+    // Keeps the current line a little above the middle.
     LaunchedEffect(active) {
-        if (active >= 0) state.animateScrollToItem(maxOf(active - 2, 0))
+        if (active >= 0) {
+            val offset = -state.layoutInfo.viewportSize.height / 3
+            if (AppSettings.motion) state.animateScrollToItem(active, offset)
+            else state.scrollToItem(active, offset)
+        }
     }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -158,20 +174,140 @@ private fun SyncedLyrics(lines: List<LrcLine>, positionMs: Long, onSeek: (Long) 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         itemsIndexed(lines) { i, l ->
+            val words = if (l.text.isEmpty()) "\u266A" else l.text
             val on = i == active
+            val line = Modifier
+                .fillMaxWidth()
+                .clickable { onSeek(l.timeMs) }
+                .padding(horizontal = 24.dp, vertical = 9.dp)
+            when (AppSettings.lyricsStyle) {
+                1 -> {
+                    val end = lines.getOrNull(i + 1)?.timeMs ?: (l.timeMs + 4000L)
+                    val length = maxOf(end - l.timeMs, 1L)
+                    val progress = ((positionMs + 250L - l.timeMs).toFloat() / length).coerceIn(0f, 1f)
+                    FillLine(words, on, progress, line)
+                }
+                2 -> SlideLine(words, i - active, line)
+                else -> GlowLine(words, i - active, line)
+            }
+        }
+    }
+}
+
+private fun motionSpec(): AnimationSpec<Float> =
+    if (AppSettings.motion) spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow) else snap()
+
+// Style 1: current line grows and glows, far lines fade and blur.
+@Composable
+private fun GlowLine(words: String, distance: Int, modifier: Modifier) {
+    val on = distance == 0
+    val glow by animateFloatAsState(if (on) 1f else 0f, motionSpec(), label = "glow")
+    val fade by animateFloatAsState(
+        if (on) 1f else maxOf(0.18f, 0.5f - 0.1f * abs(distance)),
+        motionSpec(), label = "fade"
+    )
+    val soft by animateDpAsState(
+        if (on) 0.dp else minOf(abs(distance), 3).dp,
+        label = "blur"
+    )
+    Text(
+        words,
+        color = Color.White.copy(alpha = fade.coerceIn(0f, 1f)),
+        textAlign = TextAlign.Center,
+        style = TextStyle(
+            fontSize = 21.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold,
+            shadow = Shadow(
+                Color.White.copy(alpha = (0.8f * glow).coerceIn(0f, 1f)),
+                blurRadius = 28f * glow.coerceAtLeast(0f) + 0.1f
+            )
+        ),
+        // Blur works on Android 12 and newer.
+        modifier = modifier
+            .graphicsLayer {
+                val s = 0.92f + 0.18f * glow
+                scaleX = s
+                scaleY = s
+            }
+            .blur(soft, BlurredEdgeTreatment.Unbounded)
+    )
+}
+
+// Style 2: the current line fills from left to right.
+@Composable
+private fun FillLine(words: String, on: Boolean, progress: Float, modifier: Modifier) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val filled by animateFloatAsState(
+        if (on) progress else 0f,
+        if (AppSettings.motion) tween(500, easing = LinearEasing) else snap(),
+        label = "fill"
+    )
+    val grow by animateFloatAsState(if (on) 1.08f else 0.95f, motionSpec(), label = "grow")
+    val style = TextStyle(
+        fontSize = 21.sp, lineHeight = 30.sp,
+        fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center
+    )
+    Box(
+        modifier.graphicsLayer {
+            scaleX = grow
+            scaleY = grow
+        }
+    ) {
+        Text(
+            words, style = style, color = Color.White.copy(alpha = 0.32f),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (on) {
             Text(
-                if (l.text.isEmpty()) "♪" else l.text,
-                color = if (on) Color.White else Color.White.copy(alpha = 0.4f),
-                fontSize = if (on) 22.sp else 18.sp,
-                fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
+                words, style = style, color = Color.White,
+                onTextLayout = { layout = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSeek(l.timeMs) }
-                    .padding(vertical = 8.dp)
+                    .drawWithContent {
+                        val t = layout ?: return@drawWithContent
+                        var total = 0f
+                        for (n in 0 until t.lineCount) total += t.getLineRight(n) - t.getLineLeft(n)
+                        var left = total * filled
+                        for (n in 0 until t.lineCount) {
+                            if (left <= 0f) break
+                            val width = t.getLineRight(n) - t.getLineLeft(n)
+                            clipRect(
+                                left = t.getLineLeft(n),
+                                top = t.getLineTop(n),
+                                right = t.getLineLeft(n) + minOf(width, left),
+                                bottom = t.getLineBottom(n)
+                            ) { this@drawWithContent.drawContent() }
+                            left -= width
+                        }
+                    }
             )
         }
     }
+}
+
+// Style 3: lines slide up with a bounce.
+@Composable
+private fun SlideLine(words: String, distance: Int, modifier: Modifier) {
+    val on = distance == 0
+    val drop by animateFloatAsState(
+        if (on) 0f else if (distance > 0) 22f else -10f,
+        motionSpec(), label = "drop"
+    )
+    val side by animateFloatAsState(if (on) 0f else -14f, motionSpec(), label = "side")
+    val grow by animateFloatAsState(if (on) 1.12f else 0.9f, motionSpec(), label = "grow")
+    val color by animateColorAsState(
+        if (on) Color.White else Color.White.copy(alpha = if (distance < 0) 0.22f else 0.45f),
+        label = "color"
+    )
+    Text(
+        words, color = color, fontSize = 21.sp, lineHeight = 29.sp,
+        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        modifier = modifier.graphicsLayer {
+            translationY = drop.dp.toPx()
+            translationX = side.dp.toPx()
+            scaleX = grow
+            scaleY = grow
+        }
+    )
 }
 
 @Composable
