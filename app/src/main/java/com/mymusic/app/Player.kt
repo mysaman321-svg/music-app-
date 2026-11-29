@@ -144,8 +144,9 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("player_ui", 0) }
     var style by remember { mutableIntStateOf(prefs.getInt("style", 0)) }
+    var editing by remember { mutableStateOf(false) }
     if (style == 5) {
-        PosterPlayer(holder, store, onClose) {
+        PosterPlayer(holder, store, onClose, editing, { editing = it }) {
             StylePicker(style) {
                 style = it
                 prefs.edit().putInt("style", it).apply()
@@ -162,7 +163,20 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     }
     var drag by remember { mutableFloatStateOf(0f) }
     var showLyrics by remember { mutableStateOf(false) }
-    val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp)
+
+    // Edit settings, saved separately for each style.
+    val look = remember { context.getSharedPreferences("player_look", 0) }
+    var stageSize by remember(style) { mutableFloatStateOf(look.getFloat("size$style", 1f)) }
+    var colour by remember(style) { mutableFloatStateOf(look.getFloat("colour$style", 1f)) }
+    var showLike by remember(style) { mutableStateOf(look.getBoolean("like$style", true)) }
+    var showTime by remember(style) { mutableStateOf(look.getBoolean("time$style", true)) }
+    fun save() {
+        look.edit()
+            .putFloat("size$style", stageSize).putFloat("colour$style", colour)
+            .putBoolean("like$style", showLike).putBoolean("time$style", showTime)
+            .apply()
+    }
+    val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp) * stageSize
     val liked = song != null && song.id in store.liked
     val duration = maxOf(holder.durationMs, 1L)
 
@@ -173,21 +187,21 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragEnd = {
-                        if (drag > 220f) onClose()
+                        if (drag > 220f && !editing) onClose()
                         drag = 0f
                     },
                     onDragCancel = { drag = 0f }
                 ) { _, amount -> drag += amount }
             }
     ) {
-        Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.55f)))
+        Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.55f * colour)))
         if (tiny != null) {
             Image(
                 bitmap = tiny,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High,
-                alpha = 0.7f,
+                alpha = 0.7f * colour,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -235,26 +249,22 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     Text("Lyrics", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            StylePicker(style) {
-                style = it
-                showLyrics = false
-                prefs.edit().putInt("style", it).apply()
-            }
             Spacer(Modifier.weight(1f))
-            if (showLyrics) {
-                LyricsPanel(
-                    song, holder.positionMs,
-                    Modifier.fillMaxWidth().height(artSize)
-                ) { holder.seekTo(it) }
-            } else {
-                Crossfade(style, animationSpec = tween(400), label = "style") { st ->
-                    when (st) {
-                        1 -> Turntable(song, holder.isPlaying, artSize)
-                        2 -> LyricsStage(song, holder.positionMs, artSize) { holder.seekTo(it) }
-                        3 -> BedsideStage(song, holder.isPlaying, artSize)
-                        4 -> TimelineStage(song, holder.positionMs, duration, artSize) { holder.seekTo(it) }
-                        else -> FlagshipStage(song, holder.isPlaying, artSize)
+            Box(Modifier.onHold { editing = true }) {
+                if (showLyrics) {
+                    LyricsPanel(
+                        song, holder.positionMs,
+                        Modifier.fillMaxWidth().height(artSize)
+                    ) { holder.seekTo(it) }
+                } else {
+                    Crossfade(style, animationSpec = tween(400), label = "style") { st ->
+                        when (st) {
+                            1 -> Turntable(song, holder.isPlaying, artSize)
+                            2 -> LyricsStage(song, holder.positionMs, artSize) { holder.seekTo(it) }
+                            3 -> BedsideStage(song, holder.isPlaying, artSize)
+                            4 -> TimelineStage(song, holder.positionMs, duration, artSize) { holder.seekTo(it) }
+                            else -> FlagshipStage(song, holder.isPlaying, artSize)
+                        }
                     }
                 }
             }
@@ -270,12 +280,14 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
-                    Icon(
-                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null,
-                        tint = if (liked) Color(0xFFFF5C8A) else Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
+                if (showLike) {
+                    IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
+                        Icon(
+                            if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null,
+                            tint = if (liked) Color(0xFFFF5C8A) else Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -289,9 +301,11 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     inactiveTrackColor = Color.White.copy(alpha = 0.25f)
                 )
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(fmt(holder.positionMs), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                Text(fmt(duration), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            if (showTime) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(fmt(holder.positionMs), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                    Text(fmt(duration), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                }
             }
             Spacer(Modifier.height(10.dp))
             Row(
@@ -336,6 +350,28 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(28.dp))
+        }
+        EditSheet(
+            visible = editing,
+            onClose = { editing = false },
+            onReset = {
+                stageSize = 1f
+                colour = 1f
+                showLike = true
+                showTime = true
+                save()
+            }
+        ) {
+            StylePicker(style) {
+                style = it
+                showLyrics = false
+                prefs.edit().putInt("style", it).apply()
+            }
+            Spacer(Modifier.height(12.dp))
+            EditSlider("Style size", stageSize, 0.65f..1f, { stageSize = it }) { save() }
+            EditSlider("Background colour", colour, 0f..1f, { colour = it }) { save() }
+            EditSwitch("Like button", showLike) { showLike = it; save() }
+            EditSwitch("Song time", showTime) { showTime = it; save() }
         }
     }
 }
