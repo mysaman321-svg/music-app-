@@ -1,0 +1,267 @@
+package com.mymusic.app
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun HomeHeader(title: String) {
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title, color = Color.White, fontSize = 22.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp
+        )
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            Icons.Rounded.KeyboardArrowRight, null,
+            tint = Muted, modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+// Header with a round picture, a small line and the artist name.
+@Composable
+internal fun NhArtistHeader(overline: String, name: String, song: Song?) {
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (song != null) {
+            ArtImage(song, 42.dp, 21.dp)
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(overline, color = Muted, fontSize = 13.sp)
+            Text(
+                name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Muted, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+internal fun NhCoverRow(songs: List<Song>, holder: PlayerHolder) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        itemsIndexed(songs) { i, s ->
+            CoverCard(s, 144.dp) { holder.playFrom(songs, i) }
+        }
+    }
+}
+
+@Composable
+fun CoverCard(song: Song, size: Dp, onClick: () -> Unit) {
+    Column(Modifier.width(size).clickable(onClick = onClick)) {
+        ArtImage(song, size, 26.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            song.title, color = Color.White, fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            song.artist, color = Muted, fontSize = 13.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// Columns of three songs. The next column peeks in from the right.
+@Composable
+internal fun NhSongColumns(songs: List<Song>, ranked: Boolean, holder: PlayerHolder, store: Store) {
+    val width = LocalConfiguration.current.screenWidthDp.dp - 76.dp
+    val columns = songs.chunked(3)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        itemsIndexed(columns) { c, column ->
+            Column(Modifier.width(width)) {
+                column.forEachIndexed { i, s ->
+                    val index = c * 3 + i
+                    RankRow(
+                        rank = if (ranked) index + 1 else 0,
+                        song = s,
+                        liked = s.id in store.liked,
+                        onLike = { store.toggleLike(s.id) },
+                        onClick = { holder.playFrom(songs, index) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// rank 0 means: do not show a number.
+@Composable
+fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (rank > 0) {
+            Text(
+                "$rank", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(34.dp)
+            )
+        }
+        ArtImage(song, 54.dp, 14.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                song.title, color = Color.White, fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                song.artist, color = Muted, fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable { menu = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.MoreHoriz, "More",
+                    tint = if (liked) Color(0xFFFF5C8A) else Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Play") },
+                    onClick = {
+                        menu = false
+                        onClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(if (liked) "Remove like" else "Like") },
+                    onClick = {
+                        menu = false
+                        onLike()
+                    }
+                )
+            }
+        }
+    }
+}
+
+// Large wide card used for live songs.
+@Composable
+internal fun NhWideCard(song: Song, onClick: () -> Unit) {
+    val width = LocalConfiguration.current.screenWidthDp.dp - 90.dp
+    val bmp = rememberArt(song, 600)
+    Box(
+        Modifier
+            .width(width)
+            .height(200.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFF1B1B22))
+            .clickable(onClick = onClick)
+    ) {
+        if (bmp != null) {
+            Image(
+                bmp.asImageBitmap(), null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent))
+            )
+        )
+        Column(Modifier.padding(18.dp)) {
+            Text(
+                song.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                song.artist, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// Tall card: one artist, three covers and a big round picture.
+@Composable
+internal fun NhMixCard(name: String, songs: List<Song>, onPlay: (Int) -> Unit) {
+    val first = songs.firstOrNull() ?: return
+    val bmp = rememberArt(first, 300)
+    val tint = remember(bmp) { bmp?.let { dominantColor(it) } ?: Color(0xFF232338) }
+    val width = LocalConfiguration.current.screenWidthDp.dp - 100.dp
+    val small = (width - 64.dp) / 3
+    Column(
+        Modifier
+            .width(width)
+            .clip(RoundedCornerShape(30.dp))
+            .background(Brush.verticalGradient(listOf(tint, Color(0xFF101016))))
+            .clickable { onPlay(0) }
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ArtImage(first, 50.dp, 25.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("Mix of", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                Text(
+                    name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            songs.drop(1).take(3).forEachIndexed { i, s ->
+                Box(Modifier.clickable { onPlay(i + 1) }) { ArtImage(s, small, 16.dp) }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        ArtImage(first, 150.dp, 75.dp)
+    }
+}
