@@ -79,3 +79,70 @@ object LauncherIcon {
         }
     }
 }
+// Card for the settings panel: tap an icon to use it on the home screen.
+@Composable
+fun IconPickerCard(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var current by remember { mutableStateOf(LauncherIcon.current(ctx)) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFF17171B))
+            .padding(18.dp)
+    ) {
+        Text("App icon", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text("Phone ki home screen ka icon", color = Color(0xFF9A9AA8), fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
+        for (rowItems in APP_ICONS.chunked(4)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                for (d in rowItems) {
+                    IconTile(d, current == d.alias) {
+                        LauncherIcon.apply(ctx, d.alias)
+                        current = d.alias
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun IconTile(d: AppIconDef, selected: Boolean, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val resId = remember(d.key) {
+        ctx.resources.getIdentifier("ml_fg_" + d.key, "drawable", ctx.packageName)
+    }
+    Column(
+        Modifier
+            .width(56.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(d.c1, d.c2)))
+                .then(
+                    if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(16.dp))
+                    else Modifier
+                )
+        ) {
+            if (resId != 0) {
+                Image(
+                    painterResource(resId), null,
+                    Modifier.fillMaxSize().scale(1.5f)
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            d.name,
+            color = if (selected) Color.White else Color(0xFF9A9AA8),
+            fontSize = 11.sp, maxLines = 1
+        )
+    }
+}
