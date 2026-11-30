@@ -51,7 +51,7 @@ private const val ROLL_X = 16
 private const val ROLL_Y = 20
 private const val ROLL_REVEAL = 0.42f
 
-// Home page wala card. Tap karte hi Random Roll khulta hai.
+// Card on the Home page. Tapping it opens Random Roll.
 @Composable
 fun RandomRollCard(modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val t = rememberInfiniteTransition(label = "rollCard")
@@ -75,7 +75,7 @@ fun RandomRollCard(modifier: Modifier = Modifier, onOpen: () -> Unit) {
                 fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp
             )
             Text(
-                "Scratch karo, ek surprise gaana bajega",
+                "Scratch to play a surprise song",
                 color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp
             )
         }
@@ -93,13 +93,13 @@ fun RandomRollCard(modifier: Modifier = Modifier, onOpen: () -> Unit) {
     }
 }
 
-// Poori screen: foil scratch karo, gaana khulta hai aur turant bajta hai.
+// Full screen: scratch the foil, a song appears and starts playing.
 @Composable
 fun RandomRoll(holder: PlayerHolder, pool: List<Song>, onClose: () -> Unit) {
     var song by remember { mutableStateOf<Song?>(null) }
     var round by remember { mutableIntStateOf(0) }
     var revealed by remember { mutableStateOf(false) }
-    // Is baar jo aa chuke hain, wo dobara jaldi nahi aayenge.
+    // Songs already shown do not come back soon.
     val seen = remember { HashSet<Long>() }
 
     fun pick(): Song? {
@@ -113,7 +113,7 @@ fun RandomRoll(holder: PlayerHolder, pool: List<Song>, onClose: () -> Unit) {
         return next
     }
 
-    // Online gaane der se load hon to aate hi chun lete hain.
+    // If online songs load late, pick one as soon as they arrive.
     LaunchedEffect(pool.isEmpty()) {
         if (song == null) song = pick()
     }
@@ -140,13 +140,13 @@ fun RandomRoll(holder: PlayerHolder, pool: List<Song>, onClose: () -> Unit) {
                 )
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, "Band karo", tint = Color.White)
+                    Icon(Icons.Rounded.Close, "Close", tint = Color.White)
                 }
             }
             Spacer(Modifier.weight(1f))
             if (picked == null) {
                 Text(
-                    "Gaane load ho rahe hain...\nThodi der ruko ya internet check karo.",
+                    "Songs are loading...\nWait a moment or check your internet.",
                     color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.weight(1f))
@@ -167,7 +167,7 @@ fun RandomRoll(holder: PlayerHolder, pool: List<Song>, onClose: () -> Unit) {
                 Spacer(Modifier.height(22.dp))
                 if (!revealed) {
                     Text(
-                        "scratch karo!", color = Color.White, fontSize = 22.sp,
+                        "scratch!", color = Color.White, fontSize = 22.sp,
                         fontWeight = FontWeight.Black
                     )
                 } else {
@@ -179,7 +179,7 @@ fun RandomRoll(holder: PlayerHolder, pool: List<Song>, onClose: () -> Unit) {
                         NpBars(playing, NpMint, Modifier.size(30.dp, 24.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            if (playing) "Ab baj raha hai" else "Ruka hua / load ho raha hai",
+                            if (playing) "Now playing" else "Paused / loading",
                             color = NpMint, fontSize = 15.sp, fontWeight = FontWeight.Bold
                         )
                     }
@@ -187,12 +187,12 @@ fun RandomRoll(holder: PlayerHolder, pool: List<Song>, onClose: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 if (revealed) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NpButton("Ek aur roll", false) {
+                        NpButton("Roll again", false) {
                             song = pick()
                             revealed = false
                             round++
                         }
-                        NpButton("Ho gaya", true, onClose)
+                        NpButton("Done", true, onClose)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -210,7 +210,7 @@ private fun NpRollScratch(song: Song, width: Dp, onReveal: () -> Unit) {
     var done by remember { mutableStateOf(false) }
     val reveal by rememberUpdatedState(onReveal)
 
-    // Card ek patli line se palat kar saamne aata hai.
+    // The card flips in from a thin line.
     val entry = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entry.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessVeryLow))
@@ -243,7 +243,7 @@ private fun NpRollScratch(song: Song, width: Dp, onReveal: () -> Unit) {
                 .clip(RoundedCornerShape(30.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF241A4A), Color(0xFF101016))))
         ) {
-            // Foil ke neeche chhupa hua gaana.
+            // The song hidden under the foil.
             Column(
                 Modifier.fillMaxSize().padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -314,7 +314,7 @@ private fun NpRollScratch(song: Song, width: Dp, onReveal: () -> Unit) {
                                     val now = change.position
                                     change.consume()
                                     path.lineTo(now.x, now.y)
-                                    // Tez ungli par beech ke hisse bhi ginte hain.
+                                    // Also count the area between points on fast swipes.
                                     val steps = (hypot(now.x - last.x, now.y - last.y) / (radius / 2)).toInt() + 1
                                     for (i in 1..steps) mark(last + (now - last) * (i.toFloat() / steps))
                                     last = now
@@ -325,7 +325,7 @@ private fun NpRollScratch(song: Song, width: Dp, onReveal: () -> Unit) {
                             }
                         }
                 ) {
-                    // Har nayi ragad par dobara draw.
+                    // Redraw on every new stroke.
                     val redraw = strokes
                     drawRect(
                         Brush.linearGradient(
@@ -385,7 +385,7 @@ private fun NpRollScratch(song: Song, width: Dp, onReveal: () -> Unit) {
             }
         }
 
-        // Gaana khulte hi chhote chhote tukde udte hain.
+        // Small pieces fly out when the song opens.
         if (burst.value > 0f && burst.value < 1f) {
             Canvas(Modifier.fillMaxSize()) {
                 val colors = listOf(NpMint, NpPink, NpViolet, Color(0xFFFFD166))

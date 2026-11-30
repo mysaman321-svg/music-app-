@@ -138,9 +138,9 @@ fun LyricsPanel(song: Song?, positionMs: Long, modifier: Modifier = Modifier, on
     Box(modifier, contentAlignment = Alignment.Center) {
         val d = data
         if (loading) {
-            Text("Lyrics dhundh raha hoon...", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+            Text("Finding lyrics...", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
         } else if (d == null || (d.synced.isEmpty() && d.plain.isBlank())) {
-            Text("Is gaane ke lyrics nahi mile", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+            Text("No lyrics found for this song", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
         } else if (d.synced.isNotEmpty()) {
             SyncedLyrics(d.synced, positionMs, onSeek)
         } else {

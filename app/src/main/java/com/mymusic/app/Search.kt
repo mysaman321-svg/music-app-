@@ -173,14 +173,14 @@ fun SearchV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
             if (q.isBlank()) {
                 item {
                     Text(
-                        "Gaane ya artist ka naam likho.", color = Muted, fontSize = 16.sp,
+                        "Type a song or artist name.", color = Muted, fontSize = 16.sp,
                         modifier = Modifier.padding(start = 20.dp, top = 28.dp)
                     )
                 }
             } else if (all.isEmpty()) {
                 item {
                     Text(
-                        if (loading) "Searching..." else "Kuch nahi mila.",
+                        if (loading) "Searching..." else "No results found.",
                         color = Muted, fontSize = 16.sp,
                         modifier = Modifier.padding(start = 20.dp, top = 28.dp)
                     )

@@ -103,7 +103,7 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
     }
     val pageW = LocalConfiguration.current.screenWidthDp.dp - 56.dp
 
-    // Random Roll: online rows, history aur phone ke saare gaano me se.
+    // Random Roll: picks from online rows, history and songs on the phone.
     var rolling by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
@@ -175,7 +175,7 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
             if (loaded && rows.isEmpty()) {
                 item {
                     Text(
-                        "Online songs load nahi hue. Internet check karo.",
+                        "Couldn't load online songs. Check your internet.",
                         color = Muted, fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
                     )

@@ -72,7 +72,6 @@ fun SettingsDrawer(content: @Composable () -> Unit) {
 
 @Composable
 private fun SettingsPanel(onClose: () -> Unit) {
-    val roundingTitle = "Cover rounding: " + AppSettings.rounding.toInt().toString()
     Column(
         Modifier
             .fillMaxWidth(0.86f)
@@ -95,19 +94,19 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 Icon(Icons.Rounded.Close, "Close", tint = Color.White)
             }
         }
-        DrawerCard("Player style") {
+        SettingCard("Player style") {
             StylePicker(AppSettings.style) {
                 AppSettings.style = it
                 AppSettings.save()
             }
         }
-        DrawerCard(roundingTitle) {
-            Text("Flagship style ke cover par", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+        SettingCard("Cover rounding: ${AppSettings.rounding.toInt()}") {
+            Text("Applies to the Flagship cover", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
             EditSlider("", AppSettings.rounding, 0f..80f, { AppSettings.rounding = it }) {
                 AppSettings.save()
             }
         }
-        DrawerCard("Lyrics animation") {
+        SettingCard("Lyrics animation") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Glow", "Fill", "Slide").forEachIndexed { i, name ->
                     val selected = AppSettings.lyricsStyle == i
@@ -131,7 +130,7 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 }
             }
         }
-        DrawerCard("Animation") {
+        SettingCard("Animation") {
             EditSwitch("Animations", AppSettings.motion) {
                 AppSettings.motion = it
                 AppSettings.save()
@@ -140,14 +139,12 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 AppSettings.save()
             }
         }
-        DrawerCard("Background") {
+        SettingCard("Background") {
             EditSwitch("Blur art", AppSettings.blur) {
                 AppSettings.blur = it
                 AppSettings.save()
             }
         }
-        LogoPickerCard()
-        IconPickerCard()
         TextButton(onClick = { AppSettings.reset() }) {
             Text("Reset settings", color = Color(0xFFFF5C8A))
         }
@@ -155,7 +152,7 @@ private fun SettingsPanel(onClose: () -> Unit) {
 }
 
 @Composable
-private fun DrawerCard(title: String, content: @Composable () -> Unit) {
+private fun SettingCard(title: String, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()

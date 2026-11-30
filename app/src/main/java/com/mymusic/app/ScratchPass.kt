@@ -50,7 +50,7 @@ private const val GRID_X = 20
 private const val GRID_Y = 12
 private const val REVEAL_AT = 0.4f
 
-// Poori screen wali window (mini player aur nav bar ke bhi upar).
+// Full screen window, above the mini player and nav bar.
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun NpFullScreen(onClose: () -> Unit, content: @Composable () -> Unit) {
@@ -62,7 +62,7 @@ internal fun NpFullScreen(onClose: () -> Unit, content: @Composable () -> Unit) 
     }
 }
 
-// Scratch karo, barcode nikalta hai, scan hota hai aur Recap khul jaata hai.
+// Scratch to reveal the barcode, it gets scanned, then the Recap opens.
 @Composable
 internal fun NpScratchPass(onClose: () -> Unit, onRecap: () -> Unit) {
     var done by remember { mutableStateOf(false) }
@@ -80,7 +80,7 @@ internal fun NpScratchPass(onClose: () -> Unit, onRecap: () -> Unit) {
                 )
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, "Band karo", tint = Color.White)
+                    Icon(Icons.Rounded.Close, "Close", tint = Color.White)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -97,7 +97,7 @@ internal fun NpScratchPass(onClose: () -> Unit, onRecap: () -> Unit) {
                 0.9f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse"
             )
             Text(
-                if (done) "scan ho raha hai..." else "scratch karo!",
+                if (done) "scanning..." else "scratch!",
                 color = if (done) NpMint else Color.White,
                 fontSize = 22.sp, fontWeight = FontWeight.Black,
                 modifier = Modifier.graphicsLayer {
@@ -126,7 +126,7 @@ internal fun NpButton(label: String, filled: Boolean, onClick: () -> Unit) {
     }
 }
 
-// Peeche ghoomte hue record jaise gol.
+// Rotating rings like a record.
 @Composable
 private fun NpRings() {
     val t = rememberInfiniteTransition(label = "rings")
@@ -164,7 +164,7 @@ private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onS
     val scratched by rememberUpdatedState(onScratched)
     val scanned by rememberUpdatedState(onScanned)
 
-    // Card ek patli line se palat kar saamne aata hai.
+    // The card flips in from a thin line.
     val entry = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entry.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessVeryLow))
@@ -174,7 +174,7 @@ private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onS
     val sweep = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
 
-    // Scratch ke baad: hara frame, scan line, phir zoom hokar Recap.
+    // After scratching: green frame, scan line, then zoom into the Recap.
     LaunchedEffect(done) {
         if (done) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -204,7 +204,7 @@ private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onS
             .background(Brush.linearGradient(listOf(Color(0xFF2C2158), Color(0xFF14121F))))
             .padding(16.dp)
     ) {
-        // Foil ke neeche chhupa hua barcode.
+        // The barcode hidden under the foil.
         Column(
             Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -258,7 +258,7 @@ private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onS
                                 val now = change.position
                                 change.consume()
                                 path.lineTo(now.x, now.y)
-                                // Tez ungli par beech ke hisse bhi ginte hain.
+                                // Also count the area between points on fast swipes.
                                 val steps = (hypot(now.x - last.x, now.y - last.y) / (radius / 2)).toInt() + 1
                                 for (i in 1..steps) mark(last + (now - last) * (i.toFloat() / steps))
                                 last = now
@@ -269,7 +269,7 @@ private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onS
                         }
                     }
             ) {
-                // Har nayi ragad par dobara draw.
+                // Redraw on every new stroke.
                 val redraw = strokes
                 drawRect(
                     Brush.linearGradient(
@@ -316,7 +316,7 @@ private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onS
             }
         }
 
-        // Scan wala hara frame aur chalti hui line.
+        // Green scan frame and moving line.
         if (frame.value > 0f) {
             Canvas(Modifier.fillMaxSize()) {
                 val k = frame.value
