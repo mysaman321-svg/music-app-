@@ -51,6 +51,7 @@ fun NextProfile(holder: PlayerHolder, store: Store) {
 
     var showPass by remember { mutableStateOf(false) }
     var showRecap by remember { mutableStateOf(false) }
+    var showCredits by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var openStats by remember { mutableStateOf(false) }
     var pull by remember { mutableFloatStateOf(0f) }
@@ -273,6 +274,10 @@ fun NextProfile(holder: PlayerHolder, store: Store) {
                     }
                 }
             }
+
+            NpEnter(7) {
+                NpCreditsCard { showCredits = true }
+            }
         }
     }
 
@@ -313,5 +318,8 @@ fun NextProfile(holder: PlayerHolder, store: Store) {
     }
     if (showRecap) {
         NpRecap(holder, stats) { showRecap = false }
+    }
+    if (showCredits) {
+        NpCredits(store) { showCredits = false }
     }
 }
