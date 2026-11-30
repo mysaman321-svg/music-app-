@@ -94,6 +94,9 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 Icon(Icons.Rounded.Close, "Close", tint = Color.White)
             }
         }
+        SettingCard("App icon") {
+            IconPicker()
+        }
         SettingCard("Player style") {
             StylePicker(AppSettings.style) {
                 AppSettings.style = it
