@@ -51,14 +51,16 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         store = Store(this)
-        LogoSettings.load(this)
         holder = PlayerHolder(applicationContext, store)
         updateGranted()
         holder.connect()
         AppSettings.load(applicationContext)
+        MelodyAccount.load(applicationContext)
         setContent {
-            SettingsDrawer {
-                MelodyApp(holder, store, granted) { askPermissions() }
+            WelcomeGate {
+                SettingsDrawer {
+                    MelodyApp(holder, store, granted) { askPermissions() }
+                }
             }
         }
         askPermissions()
