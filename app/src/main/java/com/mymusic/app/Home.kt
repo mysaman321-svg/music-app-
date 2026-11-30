@@ -103,6 +103,9 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
     }
     val pageW = LocalConfiguration.current.screenWidthDp.dp - 56.dp
 
+    // Random Roll: online rows, history aur phone ke saare gaano me se.
+    var rolling by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -112,6 +115,11 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
             item {
                 Hero(heroSong, heroLabel, onProfile) {
                     if (heroSong != null) holder.playFrom(heroQueue, heroQueue.indexOf(heroSong).coerceAtLeast(0))
+                }
+            }
+            item {
+                RandomRollCard(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+                    rolling = true
                 }
             }
             if (recentAll.isNotEmpty()) {
@@ -196,6 +204,11 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
                 Text("Home", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    if (rolling) {
+        val pool = (rows.flatMap { it.songs } + recentAll + most + local).distinctBy { it.id }
+        RandomRoll(holder, pool) { rolling = false }
     }
 }
 
