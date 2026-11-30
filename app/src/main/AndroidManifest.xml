@@ -29,156 +29,86 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- App icons. Only one of these is enabled at a time; IconPicker.kt switches them. -->
         <activity-alias
-            android:name=".IconVinyl"
+            android:name=".IconOriginal"
+            android:targetActivity=".MainActivity"
             android:enabled="true"
             android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconViolet"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ml_icon_violet"
+            android:roundIcon="@mipmap/ml_icon_violet">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMidnight"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ml_icon_midnight"
+            android:roundIcon="@mipmap/ml_icon_midnight">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSnow"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ml_icon_snow"
+            android:roundIcon="@mipmap/ml_icon_snow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconBeat"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ml_icon_beat"
+            android:roundIcon="@mipmap/ml_icon_beat">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconVinyl"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
             android:icon="@mipmap/ml_icon_vinyl"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
+            android:roundIcon="@mipmap/ml_icon_vinyl">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-
         <activity-alias
-            android:name=".IconBars"
+            android:name=".IconPfp"
+            android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ml_icon_bars"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconNote"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_note"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconPhones"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_phones"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconPlay"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_play"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconCassette"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_cassette"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconMic"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_mic"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconMono"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_mono"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconWave"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_wave"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconPiano"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_piano"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconHeart"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_heart"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconSpeaker"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ml_icon_speaker"
-            android:label="Melody"
-            android:targetActivity=".MainActivity">
+            android:icon="@mipmap/ml_icon_pfp"
+            android:roundIcon="@mipmap/ml_icon_pfp">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
