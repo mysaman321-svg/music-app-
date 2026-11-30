@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 object HifiApi {
 
     // ===== TUMHARA RENDER URL =====
-    private const val HIFI_BASE = "https://hifi-api-1-n0ln.onrender.com"
+    private const val HIFI_BASE = "https://maus.qqdl.site"
 
     private const val TTL_MS = 10 * 60 * 1000L
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Song>>>()
