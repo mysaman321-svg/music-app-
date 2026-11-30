@@ -20,6 +20,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,21 +38,17 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlin.math.PI
-import kotlin.math.cos
+import kotlinx.coroutines.delay
 import kotlin.math.hypot
-import kotlin.math.sin
 
-private const val GRID_X = 16
-private const val GRID_Y = 20
-private const val REVEAL_AT = 0.42f
+private const val GRID_X = 20
+private const val GRID_Y = 12
+private const val REVEAL_AT = 0.4f
 
 // Poori screen wali window (mini player aur nav bar ke bhi upar).
 @OptIn(ExperimentalComposeUiApi::class)
@@ -65,19 +62,10 @@ internal fun NpFullScreen(onClose: () -> Unit, content: @Composable () -> Unit) 
     }
 }
 
-// Scratch karo, ek gaana nikalta hai aur turant bajne lagta hai.
+// Scratch karo, barcode nikalta hai, scan hota hai aur Recap khul jaata hai.
 @Composable
-internal fun NpScratchPass(
-    holder: PlayerHolder,
-    pool: List<Song>,
-    onClose: () -> Unit,
-    onRecap: () -> Unit
-) {
-    // Window khulte waqt ki list rakhte hain, taaki beech me gaana na badle.
-    val songs = remember { pool }
-    var song by remember { mutableStateOf(songs.take(30).randomOrNull()) }
-    var round by remember { mutableIntStateOf(0) }
-    var revealed by remember { mutableStateOf(false) }
+internal fun NpScratchPass(onClose: () -> Unit, onRecap: () -> Unit) {
+    var done by remember { mutableStateOf(false) }
 
     NpFullScreen(onClose) {
         NpRings()
@@ -87,7 +75,7 @@ internal fun NpScratchPass(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "MYSTERY PASS", color = Color.White, fontSize = 14.sp,
+                    "RECAP PASS", color = Color.White, fontSize = 14.sp,
                     fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace
                 )
                 Spacer(Modifier.weight(1f))
@@ -96,67 +84,28 @@ internal fun NpScratchPass(
                 }
             }
             Spacer(Modifier.weight(1f))
-            val picked = song
-            if (picked == null) {
-                Text(
-                    "Abhi koi gaana nahi mila.\nPehle kuch gaane chalao, phir yahan aao.",
-                    color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.weight(1f))
-            } else {
-                val screen = LocalConfiguration.current
-                val width = minOf(
-                    screen.screenWidthDp.dp - 56.dp,
-                    (screen.screenHeightDp * 0.5f).dp,
-                    340.dp
-                )
-                key(round) {
-                    NpScratchCard(picked, width) {
-                        revealed = true
-                        val queue = listOf(picked) + songs.filter { it.id != picked.id }.shuffled().take(25)
-                        holder.playFrom(queue, 0)
-                    }
+            val screen = LocalConfiguration.current
+            val width = minOf(
+                screen.screenWidthDp.dp - 48.dp,
+                (screen.screenHeightDp * 0.8f).dp,
+                360.dp
+            )
+            NpScratchCard(width, done, { done = true }, onRecap)
+            Spacer(Modifier.height(36.dp))
+            val t = rememberInfiniteTransition(label = "scratchHint")
+            val pulse by t.animateFloat(
+                0.9f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse"
+            )
+            Text(
+                if (done) "scan ho raha hai..." else "scratch karo!",
+                color = if (done) NpMint else Color.White,
+                fontSize = 22.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
                 }
-                Spacer(Modifier.height(22.dp))
-                if (!revealed) {
-                    val t = rememberInfiniteTransition(label = "scratchHint")
-                    val pulse by t.animateFloat(
-                        0.9f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse"
-                    )
-                    Text(
-                        "scratch karo!", color = Color.White, fontSize = 22.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = pulse
-                            scaleY = pulse
-                        }
-                    )
-                } else {
-                    val playing = holder.current?.id == picked.id && holder.isPlaying
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        NpBars(playing, NpMint, Modifier.size(30.dp, 24.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            if (playing) "Ab baj raha hai" else "Gaana ruka hua hai / load ho raha hai",
-                            color = NpMint, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { holder.toggle() }
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (revealed) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NpButton("Ek aur", false) {
-                            val others = songs.take(30).filter { it.id != picked.id }
-                            song = others.randomOrNull() ?: picked
-                            revealed = false
-                            round++
-                        }
-                        NpButton("Recap dekho", true, onRecap)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
+            )
+            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -199,7 +148,7 @@ private fun NpRings() {
                 sweepAngle = 250f,
                 useCenter = false,
                 topLeft = Offset(center.x - r, center.y - r),
-                size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                size = Size(r * 2, r * 2),
                 style = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
             )
         }
@@ -207,205 +156,197 @@ private fun NpRings() {
 }
 
 @Composable
-private fun NpScratchCard(song: Song, width: Dp, onReveal: () -> Unit) {
+private fun NpScratchCard(width: Dp, done: Boolean, onScratched: () -> Unit, onScanned: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val path = remember { Path() }
     val cells = remember { HashSet<Int>() }
     var strokes by remember { mutableIntStateOf(0) }
-    var done by remember { mutableStateOf(false) }
-    val reveal by rememberUpdatedState(onReveal)
+    val scratched by rememberUpdatedState(onScratched)
+    val scanned by rememberUpdatedState(onScanned)
 
     // Card ek patli line se palat kar saamne aata hai.
     val entry = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entry.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessVeryLow))
     }
-    val foil by animateFloatAsState(if (done) 0f else 1f, tween(600), label = "foil")
-    val burst = remember { Animatable(0f) }
+    val foil by animateFloatAsState(if (done) 0f else 1f, tween(500), label = "foil")
+    val frame = remember { Animatable(0f) }
+    val sweep = remember { Animatable(0f) }
+    val leave = remember { Animatable(0f) }
+
+    // Scratch ke baad: hara frame, scan line, phir zoom hokar Recap.
     LaunchedEffect(done) {
         if (done) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            reveal()
-            burst.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
+            delay(450)
+            frame.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
+            sweep.animateTo(1f, tween(650))
+            sweep.animateTo(0f, tween(650))
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            delay(150)
+            leave.animateTo(1f, tween(450, easing = FastOutLinearInEasing))
+            scanned()
         }
     }
 
     Box(
         Modifier
-            .size(width, width * 1.25f)
+            .size(width, width * 0.62f)
             .graphicsLayer {
                 rotationY = (1f - entry.value) * 90f
-                val s = 0.7f + 0.3f * entry.value
+                val s = 0.7f + 0.3f * entry.value + leave.value * 1.8f
                 scaleX = s
                 scaleY = s
+                alpha = 1f - leave.value
                 cameraDistance = 14f * density
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(30.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF241A4A), Color(0xFF101016))))
-        ) {
-            // Foil ke neeche chhupa hua gaana.
-            Column(
-                Modifier.fillMaxSize().padding(18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                val pop by animateFloatAsState(
-                    if (done) 1f else 0.9f,
-                    spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessLow),
-                    label = "artPop"
-                )
-                Box(
-                    Modifier.graphicsLayer {
-                        scaleX = pop
-                        scaleY = pop
-                    }
-                ) {
-                    ArtImage(song, width * 0.66f, 22.dp)
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    song.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    song.artist, color = NpSoft, fontSize = 13.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(10.dp))
-                NpBarcode(
-                    "${song.id}", Color.White.copy(alpha = 0.7f),
-                    Modifier.fillMaxWidth(0.7f).height(22.dp)
-                )
             }
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF2C2158), Color(0xFF14121F))))
+            .padding(16.dp)
+    ) {
+        // Foil ke neeche chhupa hua barcode.
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "MELODY PASS", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace
+            )
+            NpBarcode(MelodyAccount.usr, Color.White, Modifier.fillMaxWidth().height(width * 0.22f))
+            Text(
+                MelodyAccount.usr, color = Color.White, fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace, letterSpacing = 3.sp, maxLines = 1
+            )
+        }
 
-            if (foil > 0.01f) {
-                Canvas(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            compositingStrategy = CompositingStrategy.Offscreen
-                            alpha = foil
-                        }
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown()
-                                down.consume()
-                                val radius = 30.dp.toPx()
-                                fun mark(p: Offset) {
-                                    for (gx in 0 until GRID_X) {
-                                        for (gy in 0 until GRID_Y) {
-                                            val cx = (gx + 0.5f) * size.width / GRID_X
-                                            val cy = (gy + 0.5f) * size.height / GRID_Y
-                                            if (hypot(cx - p.x, cy - p.y) <= radius) {
-                                                cells.add(gy * GRID_X + gx)
-                                            }
+        if (foil > 0.01f) {
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                        alpha = foil
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            val radius = 26.dp.toPx()
+                            fun mark(p: Offset) {
+                                for (gx in 0 until GRID_X) {
+                                    for (gy in 0 until GRID_Y) {
+                                        val cx = (gx + 0.5f) * size.width / GRID_X
+                                        val cy = (gy + 0.5f) * size.height / GRID_Y
+                                        if (hypot(cx - p.x, cy - p.y) <= radius) {
+                                            cells.add(gy * GRID_X + gx)
                                         }
                                     }
                                 }
-                                var last = down.position
-                                path.moveTo(last.x, last.y)
-                                path.lineTo(last.x + 0.1f, last.y)
-                                mark(last)
-                                strokes++
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    val now = change.position
-                                    change.consume()
-                                    path.lineTo(now.x, now.y)
-                                    // Tez ungli par beech ke hisse bhi ginte hain.
-                                    val steps = (hypot(now.x - last.x, now.y - last.y) / (radius / 2)).toInt() + 1
-                                    for (i in 1..steps) mark(last + (now - last) * (i.toFloat() / steps))
-                                    last = now
-                                    strokes++
-                                    if (cells.size >= GRID_X * GRID_Y * REVEAL_AT) done = true
-                                }
-                                if (cells.size >= GRID_X * GRID_Y * REVEAL_AT) done = true
                             }
+                            var last = down.position
+                            path.moveTo(last.x, last.y)
+                            path.lineTo(last.x + 0.1f, last.y)
+                            mark(last)
+                            strokes++
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val now = change.position
+                                change.consume()
+                                path.lineTo(now.x, now.y)
+                                // Tez ungli par beech ke hisse bhi ginte hain.
+                                val steps = (hypot(now.x - last.x, now.y - last.y) / (radius / 2)).toInt() + 1
+                                for (i in 1..steps) mark(last + (now - last) * (i.toFloat() / steps))
+                                last = now
+                                strokes++
+                                if (cells.size >= GRID_X * GRID_Y * REVEAL_AT) scratched()
+                            }
+                            if (cells.size >= GRID_X * GRID_Y * REVEAL_AT) scratched()
                         }
-                ) {
-                    // Har nayi ragad par dobara draw.
-                    val redraw = strokes
-                    drawRect(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFFE9E4FF), Color(0xFF9F95C9), Color(0xFFFFF1F7),
-                                Color(0xFF8FB8C4), Color(0xFFD9D4EE)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height)
-                        )
+                    }
+            ) {
+                // Har nayi ragad par dobara draw.
+                val redraw = strokes
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFFE9E4FF), Color(0xFF9F95C9), Color(0xFFFFF1F7),
+                            Color(0xFF8FB8C4), Color(0xFFD9D4EE)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
                     )
-                    drawIntoCanvas { canvas ->
-                        val paint = android.graphics.Paint().apply {
-                            isAntiAlias = true
-                            color = android.graphics.Color.argb(70, 40, 30, 80)
-                            textSize = 15.dp.toPx()
-                            typeface = android.graphics.Typeface.create(
-                                android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD
-                            )
-                        }
-                        val native = canvas.nativeCanvas
-                        native.save()
-                        native.rotate(-24f, size.width / 2, size.height / 2)
-                        var y = -size.height * 0.3f
-                        var row = 0
-                        while (y < size.height * 1.3f) {
-                            native.drawText(
-                                "MELODY ♪ SCRATCH ♪ ".repeat(4),
-                                -size.width * 0.6f + (row % 3) * 40.dp.toPx(), y, paint
-                            )
-                            y += 34.dp.toPx()
-                            row++
-                        }
-                        native.restore()
-                    }
-                    drawCircle(Color.White.copy(alpha = 0.85f), 46.dp.toPx())
-                    drawCircle(Color(0xFF3B2F66), 40.dp.toPx(), style = Stroke(3.dp.toPx()))
-                    drawIntoCanvas { canvas ->
-                        val q = android.graphics.Paint().apply {
-                            isAntiAlias = true
-                            color = android.graphics.Color.rgb(59, 47, 102)
-                            textSize = 46.dp.toPx()
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            isFakeBoldText = true
-                        }
-                        canvas.nativeCanvas.drawText("?", center.x, center.y + 16.dp.toPx(), q)
-                    }
-                    if (redraw > 0) {
-                        drawPath(
-                            path,
-                            Color.Transparent,
-                            style = Stroke(60.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                            blendMode = BlendMode.Clear
+                )
+                drawIntoCanvas { canvas ->
+                    val paint = android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.argb(70, 40, 30, 80)
+                        textSize = 15.dp.toPx()
+                        typeface = android.graphics.Typeface.create(
+                            android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD
                         )
                     }
+                    val native = canvas.nativeCanvas
+                    native.save()
+                    native.rotate(-24f, size.width / 2, size.height / 2)
+                    var y = -size.height * 0.3f
+                    var row = 0
+                    while (y < size.height * 1.3f) {
+                        native.drawText(
+                            "MELODY ♪ SCRATCH ♪ ".repeat(4),
+                            -size.width * 0.6f + (row % 3) * 40.dp.toPx(), y, paint
+                        )
+                        y += 34.dp.toPx()
+                        row++
+                    }
+                    native.restore()
+                }
+                if (redraw > 0) {
+                    drawPath(
+                        path,
+                        Color.Transparent,
+                        style = Stroke(52.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        blendMode = BlendMode.Clear
+                    )
                 }
             }
         }
 
-        // Gaana khulte hi chhote chhote tukde udte hain.
-        if (burst.value > 0f && burst.value < 1f) {
+        // Scan wala hara frame aur chalti hui line.
+        if (frame.value > 0f) {
             Canvas(Modifier.fillMaxSize()) {
-                val colors = listOf(NpMint, NpPink, NpViolet, Color(0xFFFFD166))
-                for (i in 0 until 48) {
-                    val angle = (i / 48f) * 2f * PI.toFloat()
-                    val reach = size.width * (0.45f + (i % 5) * 0.11f) * burst.value
-                    val p = Offset(
-                        center.x + cos(angle) * reach,
-                        center.y + sin(angle) * reach + 120.dp.toPx() * burst.value * burst.value
-                    )
-                    drawCircle(
-                        colors[i % colors.size].copy(alpha = 1f - burst.value),
-                        (3 + i % 4).dp.toPx(), p
-                    )
+                val k = frame.value
+                val gap = 18.dp.toPx() * (1f - k)
+                val len = 26.dp.toPx()
+                val thick = 4.dp.toPx()
+                val colour = NpMint.copy(alpha = k.coerceIn(0f, 1f))
+                val left = 6.dp.toPx() - gap
+                val top = 6.dp.toPx() - gap
+                val right = size.width - left
+                val bottom = size.height - top
+                fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+                    drawLine(colour, Offset(x, y), Offset(x + dx * len, y), thick, StrokeCap.Round)
+                    drawLine(colour, Offset(x, y), Offset(x, y + dy * len), thick, StrokeCap.Round)
                 }
+                corner(left, top, 1f, 1f)
+                corner(right, top, -1f, 1f)
+                corner(left, bottom, 1f, -1f)
+                corner(right, bottom, -1f, -1f)
+                val y = top + (bottom - top) * sweep.value
+                drawLine(colour, Offset(left, y), Offset(right, y), 2.dp.toPx())
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, NpMint.copy(alpha = 0.25f * k.coerceIn(0f, 1f)), Color.Transparent),
+                        startY = y - 24.dp.toPx(),
+                        endY = y + 24.dp.toPx()
+                    ),
+                    topLeft = Offset(left, y - 24.dp.toPx()),
+                    size = Size(right - left, 48.dp.toPx())
+                )
             }
         }
     }
