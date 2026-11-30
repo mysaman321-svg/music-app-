@@ -147,6 +147,7 @@ private fun SettingsPanel(onClose: () -> Unit) {
             }
         }
         LogoPickerCard()
+        IconPickerCard()
         TextButton(onClick = { AppSettings.reset() }) {
             Text("Reset settings", color = Color(0xFFFF5C8A))
         }
