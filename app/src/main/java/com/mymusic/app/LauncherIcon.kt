@@ -39,7 +39,11 @@ val APP_ICONS = listOf(
     AppIconDef("IconPlay", "play", "Play", Color(0xFF8E2DE2), Color(0xFF4A00E0)),
     AppIconDef("IconCassette", "cassette", "Cassette", Color(0xFFF7971E), Color(0xFFFFD200)),
     AppIconDef("IconMic", "mic", "Mic", Color(0xFFFC466B), Color(0xFF3F5EFB)),
-    AppIconDef("IconMono", "mono", "Mono", Color(0xFF2B2D31), Color(0xFF0D0E10))
+    AppIconDef("IconMono", "mono", "Mono", Color(0xFF2B2D31), Color(0xFF0D0E10)),
+    AppIconDef("IconWave", "wave", "Wave", Color(0xFF00B4DB), Color(0xFF0F2B5B)),
+    AppIconDef("IconPiano", "piano", "Piano", Color(0xFF3A1C71), Color(0xFFD76D77)),
+    AppIconDef("IconHeart", "heart", "Heart", Color(0xFFFF5F6D), Color(0xFFFFC371)),
+    AppIconDef("IconSpeaker", "speaker", "Speaker", Color(0xFF00F260), Color(0xFF0575E6))
 )
 
 // Switches the icon on the phone's home screen.
@@ -112,34 +116,4 @@ private fun IconTile(d: AppIconDef, selected: Boolean, onClick: () -> Unit) {
     val resId = remember(d.key) {
         ctx.resources.getIdentifier("ml_fg_" + d.key, "drawable", ctx.packageName)
     }
-    Column(
-        Modifier
-            .width(56.dp)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(d.c1, d.c2)))
-                .then(
-                    if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(16.dp))
-                    else Modifier
-                )
-        ) {
-            if (resId != 0) {
-                Image(
-                    painterResource(resId), null,
-                    Modifier.fillMaxSize().scale(1.5f)
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            d.name,
-            color = if (selected) Color.White else Color(0xFF9A9AA8),
-            fontSize = 11.sp, maxLines = 1
-        )
-    }
-}
+    Colum
