@@ -77,6 +77,7 @@ object MelodyAccount {
         prefs?.edit()?.putString("name", name)?.apply()
     }
 
+    @JvmName("saveAvatar")
     fun setAvatar(bmp: Bitmap) {
         avatar = bmp
         try {
