@@ -140,7 +140,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     fadeIn(tween(300)),
                 exit = slideOutVertically(tween(320)) { it } + fadeOut(tween(250))
             ) {
-                NowPlaying(holder, store) { showPlayer = false }
+                ArcPosterPlayer(holder, store) { showPlayer = false }
             }
         }
     }

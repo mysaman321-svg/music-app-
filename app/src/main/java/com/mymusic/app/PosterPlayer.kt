@@ -95,7 +95,7 @@ private fun rememberSmoothPos(holder: PlayerHolder): State<Long> {
 }
 
 @Composable
-fun PosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
+fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val song = holder.current
     val bmp = rememberArt(song, 800)
     val tint = remember(bmp) { bmp?.let { dominantColor(it) } ?: Color(0xFF3A3530) }
