@@ -1,13 +1,6 @@
 package com.mymusic.app
 
 import android.graphics.Bitmap
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -36,36 +28,27 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.atan2
 
-// Poster ka neeche ka kinara: right side upar, left side neeche, beech me curve.
-private val PosterShape = GenericShape { size, _ ->
-    moveTo(0f, 0f)
-    lineTo(size.width, 0f)
-    lineTo(size.width, size.height * 0.86f)
-    quadraticBezierTo(size.width * 0.55f, size.height, 0f, size.height)
-    close()
-}
+private fun dropOf(rounding: Float): Float = (rounding / 200f).coerceIn(0f, 0.35f)
 
-private fun arcPts(w: Float, h: Float, d: Float): Array<Offset> {
+private fun arcPts(w: Float, h: Float, d: Float, drop: Float): Array<Offset> {
     val inset = 18f * d
     return arrayOf(
         Offset(14f * d, h - inset),
         Offset(w * 0.55f, h - inset),
-        Offset(w - 16f * d, h * 0.86f - inset)
+        Offset(w - 16f * d, h * (1f - drop) - inset)
     )
 }
 
@@ -109,6 +92,17 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val durNow by rememberUpdatedState(duration)
     var drag by remember { mutableFloatStateOf(0f) }
     var box by remember { mutableStateOf(IntSize.Zero) }
+    var editing by remember { mutableStateOf(false) }
+    val drop = dropOf(AppSettings.rounding)
+    val shape = remember(drop) {
+        GenericShape { size, _ ->
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height * (1f - drop))
+            quadraticBezierTo(size.width * 0.55f, size.height, 0f, size.height)
+            close()
+        }
+    }
     val posterH = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
 
     Box(
@@ -124,9 +118,10 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     onDragCancel = { drag = 0f }
                 ) { _, amount -> drag += amount }
             }
+            .onHold { editing = true }
     ) {
-        Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.5f)))
-        if (tiny != null) {
+        Box(Modifier.fillMaxSize().background(tint.copy(alpha = if (AppSettings.blur) 0.5f else 0.8f)))
+        if (tiny != null && AppSettings.blur) {
             Image(
                 bitmap = tiny,
                 contentDescription = null,
@@ -143,7 +138,7 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(posterH)
-                    .clip(PosterShape)
+                    .clip(shape)
                     .background(Color(0xFF222226))
                     .onSizeChanged { box = it }
             ) {
@@ -179,7 +174,7 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                             }
                         }
                 ) {
-                    val p = arcPts(size.width, size.height, density)
+                    val p = arcPts(size.width, size.height, density, dropOf(AppSettings.rounding))
                     val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
                     val track = Path().apply {
                         moveTo(p[0].x, p[0].y)
@@ -195,19 +190,17 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     }
                     drawPath(done, Color.White, style = stroke)
                 }
-                ArcLabels(pos, duration, box)
-                Box(
+                ArcLabels(pos, duration, box, drop)
+                Row(
                     Modifier
                         .align(Alignment.TopStart)
+                        .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(12.dp)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.25f))
-                        .clickable(onClick = onClose),
-                    contentAlignment = Alignment.Center
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    TopBtn(Icons.Rounded.KeyboardArrowDown) { onClose() }
+                    TopBtn(Icons.Rounded.Tune) { editing = true }
                 }
             }
             Box(
@@ -216,7 +209,7 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     .fillMaxWidth()
                     .padding(start = 24.dp, end = 84.dp, top = 12.dp)
             ) {
-                PosterLyricsView(lyrics, pos)
+                LyricsPane(lyrics, pos)
             }
         }
 
@@ -242,19 +235,82 @@ fun ArcPosterPlayer(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 .padding(end = 16.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            GlassBtn(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                if (liked) Color(0xFFFF5C8A) else Color.White) {
-                if (song != null) store.toggleLike(song.id)
-            }
+            GlassBtn(
+                if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                if (liked) Color(0xFFFF5C8A) else Color.White
+            ) { if (song != null) store.toggleLike(song.id) }
             GlassBtn(Icons.Rounded.FastRewind, Color.White) { holder.prev() }
             GlassBtn(if (holder.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, Color.White) { holder.toggle() }
             GlassBtn(Icons.Rounded.FastForward, Color.White) { holder.next() }
+        }
+
+        EditSheet(
+            visible = editing,
+            onClose = { editing = false },
+            onReset = { AppSettings.reset() }
+        ) {
+            EditChoice(
+                "Lyrics style", listOf("Karaoke", "Lines", "Focus"), AppSettings.lyricsStyle
+            ) {
+                AppSettings.lyricsStyle = it
+                AppSettings.save()
+            }
+            Spacer(Modifier.height(10.dp))
+            EditSwitch("Blur", AppSettings.blur) {
+                AppSettings.blur = it
+                AppSettings.save()
+            }
+            EditSwitch("Motion", AppSettings.motion) {
+                AppSettings.motion = it
+                AppSettings.save()
+            }
+            EditSlider(
+                "Poster curve", AppSettings.rounding, 0f..60f,
+                { AppSettings.rounding = it }, { AppSettings.save() }
+            )
         }
     }
 }
 
 @Composable
-private fun GlassBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit) {
+private fun EditChoice(name: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Text(name, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { i, label ->
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (i == selected) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    label,
+                    color = if (i == selected) Color.Black else Color.White,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBtn(icon: ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.25f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun GlassBtn(icon: ImageVector, tint: Color, onClick: () -> Unit) {
     Box(
         Modifier
             .size(46.dp)
@@ -268,10 +324,10 @@ private fun GlassBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint
 }
 
 @Composable
-private fun ArcLabels(pos: State<Long>, duration: Long, box: IntSize) {
+private fun ArcLabels(pos: State<Long>, duration: Long, box: IntSize, drop: Float) {
     if (box.width == 0) return
     val d = LocalDensity.current.density
-    val p = arcPts(box.width.toFloat(), box.height.toFloat(), d)
+    val p = arcPts(box.width.toFloat(), box.height.toFloat(), d, drop)
     val k = 180f / Math.PI.toFloat()
     val a0 = atan2(p[1].y - p[0].y, p[1].x - p[0].x) * k
     val a2 = atan2(p[2].y - p[1].y, p[2].x - p[1].x) * k
@@ -289,117 +345,4 @@ private fun ArcLabels(pos: State<Long>, duration: Long, box: IntSize) {
                 .graphicsLayer { rotationZ = a2 }
         )
     }
-}
-
-private fun lineIndex(lines: List<PLine>, pos: Long): Int {
-    var idx = -1
-    for (i in lines.indices) {
-        if (lines[i].timeMs <= pos + 150L) idx = i else break
-    }
-    return idx
-}
-
-private fun lyricKey(lines: List<PLine>, pos: Long): Int {
-    val idx = lineIndex(lines, pos)
-    if (idx < 0) return -1
-    val next = lines.getOrNull(idx + 1) ?: return idx
-    val cur = lines[idx]
-    val end = cur.timeMs + cur.text.length * 85L + 2500L
-    return if (pos > end + 1000L && next.timeMs - pos > 2500L && next.timeMs - end > 6000L) -1 else idx
-}
-
-private fun dotsProgress(lines: List<PLine>, pos: Long): Float {
-    val idx = lineIndex(lines, pos)
-    val start = if (idx < 0) 0L else lines[idx].timeMs + lines[idx].text.length * 85L + 2500L
-    val end = (lines.getOrNull(idx + 1) ?: lines.first()).timeMs
-    return ((pos - start).toFloat() / (end - start).coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-}
-
-@Composable
-private fun PosterLyricsView(lines: List<PLine>?, pos: State<Long>) {
-    if (lines == null) {
-        LyricDots(0f)
-        return
-    }
-    if (lines.isEmpty()) {
-        Text(
-            "No synced lyrics for this one. just vibe.",
-            color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold
-        )
-        return
-    }
-    val key by remember(lines) { derivedStateOf { lyricKey(lines, pos.value) } }
-    AnimatedContent(
-        targetState = key,
-        modifier = Modifier.fillMaxSize(),
-        transitionSpec = {
-            (fadeIn(tween(350)) + slideInVertically(tween(450)) { it / 4 }) togetherWith
-                (fadeOut(tween(250)) + slideOutVertically(tween(450)) { -it / 4 })
-        },
-        label = "lyrics"
-    ) { k ->
-        if (k < 0) {
-            LyricDots(dotsProgress(lines, pos.value))
-        } else {
-            Column {
-                ActiveLine(lines[k], lines.getOrNull(k + 1)?.timeMs ?: (lines[k].timeMs + 6000L), pos)
-                Spacer(Modifier.height(14.dp))
-                NextLine(lines.getOrNull(k + 1), 0)
-                NextLine(lines.getOrNull(k + 2), 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LyricDots(p: Float) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-        for (i in 0 until 3) {
-            val on = p >= (i + 1) / 3f - 0.05f
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = if (on) 1f else 0.3f))
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActiveLine(line: PLine, nextTime: Long, pos: State<Long>) {
-    val words = remember(line) { line.text.split(" ").filter { it.isNotEmpty() } }
-    val span = minOf(nextTime - line.timeMs, 7000L).coerceAtLeast(1200L)
-    val total = words.sumOf { it.length + 1 }
-    val p = ((pos.value - line.timeMs).toFloat() / (span * 0.9f)).coerceIn(0f, 1f)
-    val done = p * total
-    val text = buildAnnotatedString {
-        var acc = 0
-        words.forEachIndexed { i, w ->
-            val start = acc
-            val end = acc + w.length + 1
-            acc = end
-            val style = when {
-                done >= end -> SpanStyle(color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                done >= start -> SpanStyle(color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
-                else -> SpanStyle(color = Color.White.copy(alpha = 0.42f), fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            }
-            withStyle(style) { append(w) }
-            if (i < words.size - 1) append(" ")
-        }
-    }
-    Text(text, lineHeight = 44.sp, letterSpacing = (-0.5).sp)
-}
-
-@Composable
-private fun NextLine(line: PLine?, i: Int) {
-    if (line == null) return
-    Text(
-        line.text,
-        color = Color.White.copy(alpha = 0.42f - 0.14f * i),
-        fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp,
-        modifier = Modifier
-            .padding(top = 4.dp)
-            .then(if (AppSettings.blur) Modifier.blur((3 + 3 * i).dp) else Modifier)
-    )
 }
