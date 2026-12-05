@@ -62,7 +62,7 @@ val Muted = Color(0xFF9A9AA8)
 val Accent = Color(0xFF9B84FF)
 
 const val INSTAGRAM_HANDLE = "_aman538"
-
+const val POSTER_STYLE = 1
 fun fmt(ms: Long): String {
     val total = (ms / 1000).toInt()
     val s = total % 60
@@ -140,7 +140,11 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     fadeIn(tween(300)),
                 exit = slideOutVertically(tween(320)) { it } + fadeOut(tween(250))
             ) {
-                ArcPosterPlayer(holder, store) { showPlayer = false }
+                if (AppSettings.style == POSTER_STYLE) {
+    ArcPosterPlayer(holder, store) { showPlayer = false }
+} else {
+    NowPlaying(holder, store) { showPlayer = false }
+                }
             }
         }
     }
