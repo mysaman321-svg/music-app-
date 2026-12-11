@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -32,15 +33,30 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun HomeHeader(title: String) {
+    val brutal = AppSettings.theme == Looks.BRUTAL
     Row(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(
+            start = 20.dp, end = 20.dp, top = if (brutal) 30.dp else 28.dp, bottom = 12.dp
+        ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            title, color = Color.White, fontSize = 22.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp
-        )
-        Spacer(Modifier.width(6.dp))
+        if (brutal) {
+            Box(Modifier.size(12.dp).background(DS.Acid))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                title.uppercase(), color = DS.Paper, fontSize = 20.sp,
+                fontWeight = FontWeight.Black, letterSpacing = (-0.3).sp
+            )
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.weight(1f).height(2.dp).background(DS.Paper.copy(alpha = 0.22f)))
+            Spacer(Modifier.width(8.dp))
+        } else {
+            Text(
+                title, color = Color.White, fontSize = 22.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         Icon(
             Icons.Rounded.KeyboardArrowRight, null,
             tint = Muted, modifier = Modifier.size(22.dp)
@@ -85,17 +101,38 @@ internal fun NhCoverRow(songs: List<Song>, holder: PlayerHolder) {
 
 @Composable
 fun CoverCard(song: Song, size: Dp, onClick: () -> Unit) {
-    Column(Modifier.width(size).clickable(onClick = onClick)) {
-        ArtImage(song, size, 26.dp)
+    val look = AppSettings.theme
+    val brutal = look == Looks.BRUTAL
+    val colors = listOf(DS.Acid, DS.Violet, DS.Pink)
+    val sh = colors[(song.id.hashCode() and 0x7fffffff) % 3]
+    val tap = if (brutal) Modifier.tactile(4f, onClick) else Modifier.clickable(onClick = onClick)
+    Column(Modifier.width(size).then(tap)) {
+        when (look) {
+            Looks.BRUTAL -> Box(Modifier.slab(radius = 18.dp, shadow = sh, offset = 5.dp)) {
+                ArtImage(song, size - 5.dp, 0.dp)
+            }
+            Looks.GLASS -> Box(Modifier.glass(22.dp).padding(5.dp)) {
+                ArtImage(song, size - 10.dp, 17.dp)
+            }
+            else -> ArtImage(song, size, 26.dp)
+        }
         Spacer(Modifier.height(10.dp))
-        Text(
-            song.title, color = Color.White, fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            song.artist, color = Muted, fontSize = 13.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
+        if (brutal) {
+            Text(
+                song.title, color = DS.Paper, fontSize = 16.sp,
+                fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            MonoLabel(song.artist, Muted, 10)
+        } else {
+            Text(
+                song.title, color = Color.White, fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                song.artist, color = Muted, fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -128,63 +165,98 @@ internal fun NhSongColumns(songs: List<Song>, ranked: Boolean, holder: PlayerHol
 // rank 0 means: do not show a number.
 @Composable
 fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: () -> Unit) {
+    val look = AppSettings.theme
+    val brutal = look == Looks.BRUTAL
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
+    val shell = when (look) {
+        Looks.BRUTAL -> Modifier.tactile(3f, onClick).padding(vertical = 6.dp)
+        Looks.GLASS -> Modifier
+            .padding(vertical = 4.dp)
+            .glass(18.dp)
+            .clickable(onClick = onClick)
+            .padding(8.dp)
+        else -> Modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 6.dp)
+    }
+    Row(
+        Modifier.fillMaxWidth().then(shell),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (rank > 0) {
-            Text(
-                "$rank", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(34.dp)
-            )
-        }
-        ArtImage(song, 54.dp, 14.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                song.title, color = Color.White, fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                song.artist, color = Muted, fontSize = 13.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-        }
-        Box {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .clickable { menu = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.MoreHoriz, "More",
-                    tint = if (liked) Color(0xFFFF5C8A) else Color.White,
-                    modifier = Modifier.size(20.dp)
+            if (brutal) {
+                Text(
+                    "%02d".format(rank), color = DS.Acid, fontSize = 20.sp, fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace, modifier = Modifier.width(38.dp)
+                )
+            } else {
+                Text(
+                    "$rank", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(34.dp)
                 )
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Play") },
-                    onClick = {
-                        menu = false
-                        onClick()
-                    }
+        }
+        if (brutal) {
+            Box(Modifier.slab(radius = 12.dp, shadow = Color.Black, offset = 3.dp)) {
+                ArtImage(song, 57.dp, 0.dp)
+            }
+        } else {
+            ArtImage(song, 54.dp, 14.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            if (brutal) {
+                Text(
+                    song.title, color = DS.Paper, fontSize = 17.sp,
+                    fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                DropdownMenuItem(
-                    text = { Text(if (liked) "Remove like" else "Like") },
-                    onClick = {
-                        menu = false
-                        onLike()
-                    }
+                MonoLabel(song.artist, Muted, 10)
+            } else {
+                Text(
+                    song.title, color = Color.White, fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+                Text(
+                    song.artist, color = Muted, fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (brutal) {
+            HeartKey(liked, onLike)
+        } else {
+            Box {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable { menu = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.MoreHoriz, "More",
+                        tint = if (liked) Color(0xFFFF5C8A) else Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Play") },
+                        onClick = {
+                            menu = false
+                            onClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (liked) "Remove like" else "Like") },
+                        onClick = {
+                            menu = false
+                            onLike()
+                        }
+                    )
+                }
             }
         }
     }
