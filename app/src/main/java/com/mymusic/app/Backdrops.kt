@@ -11,8 +11,11 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
@@ -63,6 +66,62 @@ private fun DrawScope.cloud(cx: Float, cy: Float, r: Float, color: Color) {
     drawRect(color, Offset(cx - r * 1.7f, cy + r * 0.4f), Size(r * 3.4f, r * 0.8f))
 }
 
+// A bright streak that crosses the sky. slot shifts when it happens and where.
+private fun DrawScope.shootingStar(ang: Float, slot: Int, color: Color) {
+    val cycle = ang / (2f * PI.toFloat()) + slot * 0.5f
+    val t = cycle - floor(cycle)
+    if (t > 0.22f) return
+    val k = t / 0.22f
+    val w = size.width
+    val h = size.height
+    val dx = -w * 0.35f
+    val dy = h * 0.14f
+    val head = Offset(w * (0.55f + 0.4f * rnd(slot, 11)) + dx * k, h * (0.05f + 0.2f * rnd(slot, 12)) + dy * k)
+    val tail = Offset(head.x - dx * 0.35f, head.y - dy * 0.35f)
+    val fade = sin(k * PI.toFloat())
+    drawLine(
+        Brush.linearGradient(
+            listOf(Color.Transparent, color.copy(alpha = 0.9f * fade)),
+            start = tail, end = head
+        ),
+        tail, head, 2.dp.toPx(), StrokeCap.Round
+    )
+    drawCircle(color.copy(alpha = fade), 2.5.dp.toPx(), head)
+}
+
+// A butterfly that drifts around and flaps.
+private fun DrawScope.butterfly(ang: Float, wing: Color, body: Color) {
+    val w = size.width
+    val h = size.height
+    val c = Offset(w * (0.5f + 0.32f * sin(ang)), h * (0.3f + 0.1f * sin(ang * 2f + 1f)))
+    val flap = 0.25f + 0.75f * abs(sin(ang * 30f))
+    val r = 14.dp.toPx()
+    rotate(cos(ang) * 18f, c) {
+        drawOval(wing, Offset(c.x - r * 1.5f * flap, c.y - r * 1.0f), Size(r * 1.5f * flap, r * 1.5f))
+        drawOval(wing, Offset(c.x, c.y - r * 1.0f), Size(r * 1.5f * flap, r * 1.5f))
+        drawOval(wing.copy(alpha = wing.alpha * 0.8f), Offset(c.x - r * 1.0f * flap, c.y + r * 0.1f), Size(r * 1.0f * flap, r * 1.0f))
+        drawOval(wing.copy(alpha = wing.alpha * 0.8f), Offset(c.x, c.y + r * 0.1f), Size(r * 1.0f * flap, r * 1.0f))
+        drawLine(body, Offset(c.x, c.y - r * 0.9f), Offset(c.x, c.y + r * 0.9f), 2.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+// Petals that fall slowly, sway and turn.
+private fun DrawScope.petals(ang: Float, count: Int, color: Color, seed: Int) {
+    val w = size.width
+    val h = size.height
+    for (i in 0 until count) {
+        val x = rnd(i, 21 + seed) * w + sin(ang * 2f + i) * 18.dp.toPx()
+        val y = (rnd(i, 22 + seed) * h + ang / (2f * PI.toFloat()) * h) % h
+        val s = (5f + rnd(i, 23) * 6f).dp.toPx()
+        rotate(ang * 57.2958f * 2f + i * 47f, Offset(x, y)) {
+            drawOval(
+                color.copy(alpha = 0.35f + 0.4f * rnd(i, 24)),
+                Offset(x - s * 0.5f, y - s), Size(s, s * 2f)
+            )
+        }
+    }
+}
+
 // Crescent moon, stars and soft clouds.
 private fun DrawScope.moonlit(ang: Float) {
     val w = size.width
@@ -84,6 +143,8 @@ private fun DrawScope.moonlit(ang: Float) {
     val bite = Path().apply { addOval(Rect(Offset(mc.x + mr * 0.42f, mc.y - mr * 0.12f), mr * 0.92f)) }
     drawPath(Path.combine(PathOperation.Difference, full, bite), Color(0xFFF4E2C4))
     sparkle(Offset(w * 0.62f, h * 0.17f), 12.dp.toPx() * (0.8f + 0.2f * sin(ang * 2f)), Color(0xFFFFF1D6))
+    shootingStar(ang, 0, Color(0xFFFFF1D6))
+    shootingStar(ang, 1, Color(0xFFFFF1D6))
     val drift = sin(ang) * w * 0.03f
     cloud(w * 0.15f + drift, h * 0.62f, w * 0.16f, Color(0xFF4A3B3B).copy(alpha = 0.55f))
     cloud(w * 0.85f - drift, h * 0.56f, w * 0.15f, Color(0xFF5A4A48).copy(alpha = 0.5f))
@@ -114,6 +175,8 @@ private fun DrawScope.midnight(ang: Float) {
         w * 0.6f, glowAt
     )
     stars(110, h * 0.68f, ang, Color(0xFFDDEBFF))
+    shootingStar(ang, 0, Color(0xFFDDEBFF))
+    shootingStar(ang, 1, Color(0xFFBFE9FF))
     for (i in 0 until 46) {
         val x = i / 46f * w
         val baseY = h * 0.76f + rnd(i, 5) * h * 0.22f
@@ -159,6 +222,7 @@ private fun DrawScope.tulip(ang: Float) {
     sparkle(Offset(w * 0.2f, h * 0.16f), 11.dp.toPx() * tw, Color.White)
     sparkle(Offset(w * 0.84f, h * 0.4f), 9.dp.toPx() * tw, Color.White)
     sparkle(Offset(w * 0.5f, h * 0.29f), 7.dp.toPx() * tw, Color(0xFFF7D6DB))
+    petals(ang, 10, Color(0xFFE58F9A), 0)
     for (i in 0 until 5) {
         val x = w * (0.08f + i * 0.21f)
         val r = w * 0.085f
@@ -186,6 +250,7 @@ private fun DrawScope.tulip(ang: Float) {
             Offset(c.x - r * 0.55f, c.y - r * 0.6f), Size(r * 0.35f, r * 1.2f)
         )
     }
+    butterfly(ang, Color(0xFFE58F9A).copy(alpha = 0.85f), Color(0xFF9E4A5A))
 }
 
 // Dark room, window light with rays, floating petals and soft roses.
@@ -236,6 +301,7 @@ private fun DrawScope.roseGarden(ang: Float) {
             r, Offset(x, y)
         )
     }
+    petals(ang, 9, Color(0xFFF0A58C), 5)
     for (i in 0 until 5) {
         val c = Offset(w * (0.15f + 0.18f * i), h * (0.8f + 0.12f * rnd(i, 9)))
         val r = w * 0.07f
