@@ -239,6 +239,10 @@ fun SpatialBackdrop() {
         val w = size.width
         val h = size.height
         val ang = (if (AppSettings.motion) a.value else 0f) * 6.2831855f
+        if (AppSettings.palette != 0) {
+            drawScenery(AppSettings.palette, ang)
+            return@Canvas
+        }
         val o1 = Offset(w * (0.15f + 0.12f * sin(ang)), h * (0.12f + 0.06f * cos(ang)))
         val o2 = Offset(w * (0.9f - 0.12f * cos(ang)), h * (0.55f + 0.08f * sin(ang)))
         val o3 = Offset(w * (0.3f + 0.1f * cos(ang)), h * (0.95f - 0.05f * sin(ang)))
