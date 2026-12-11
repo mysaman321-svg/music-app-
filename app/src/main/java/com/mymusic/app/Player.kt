@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -177,6 +178,14 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     }
     val artSize = minOf(LocalConfiguration.current.screenWidthDp.dp - 56.dp, 340.dp) * stageSize
     val liked = song != null && song.id in store.liked
+    // Like button pops when it changes.
+    val likePop = remember { Animatable(1f) }
+    LaunchedEffect(liked) {
+        if (AppSettings.motion) {
+            likePop.snapTo(0.55f)
+            likePop.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessMedium))
+        }
+    }
     val duration = maxOf(holder.durationMs, 1L)
 
     Box(
@@ -269,22 +278,24 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        song?.title ?: "", color = Color.White, fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        song?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                Crossfade(song, Modifier.weight(1f), animationSpec = tween(350), label = "title") { s ->
+                    Column {
+                        Text(
+                            s?.title ?: "", color = Color.White, fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            s?.artist ?: "", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 if (showLike) {
                     IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
                         Icon(
                             if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null,
                             tint = if (liked) Color(0xFFFF5C8A) else Color.White,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(28.dp).scale(likePop.value)
                         )
                     }
                 }
