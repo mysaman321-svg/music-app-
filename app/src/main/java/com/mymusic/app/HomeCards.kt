@@ -52,7 +52,7 @@ fun HomeHeader(title: String) {
             Spacer(Modifier.width(8.dp))
         } else {
             Text(
-                title, color = Color.White, fontSize = 22.sp,
+                title, color = DS.Paper, fontSize = 22.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp
             )
             Spacer(Modifier.width(6.dp))
@@ -78,7 +78,7 @@ internal fun NhArtistHeader(overline: String, name: String, song: Song?) {
         Column(Modifier.weight(1f, fill = false)) {
             Text(overline, color = Muted, fontSize = 13.sp)
             Text(
-                name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                name, color = DS.Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
@@ -125,7 +125,7 @@ fun CoverCard(song: Song, size: Dp, onClick: () -> Unit) {
             MonoLabel(song.artist, Muted, 10)
         } else {
             Text(
-                song.title, color = Color.White, fontSize = 15.sp,
+                song.title, color = DS.Paper, fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -192,7 +192,7 @@ fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: 
                 )
             } else {
                 Text(
-                    "$rank", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                    "$rank", color = DS.Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(34.dp)
                 )
             }
@@ -214,7 +214,7 @@ fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: 
                 MonoLabel(song.artist, Muted, 10)
             } else {
                 Text(
-                    song.title, color = Color.White, fontSize = 16.sp,
+                    song.title, color = DS.Paper, fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -231,13 +231,13 @@ fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: 
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .background(DS.Paper.copy(alpha = 0.12f))
                         .clickable { menu = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Rounded.MoreHoriz, "More",
-                        tint = if (liked) Color(0xFFFF5C8A) else Color.White,
+                        tint = if (liked) DS.Pink else DS.Paper,
                         modifier = Modifier.size(20.dp)
                     )
                 }
