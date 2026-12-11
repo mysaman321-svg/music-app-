@@ -56,11 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-val Bg = DS.Ink
-val CardBg = DS.Panel
+val Bg: Color get() = DS.Ink
+val CardBg: Color get() = DS.Panel
 val Glass = Color(0xE6202026)
-val Muted = Color(0xFF9D9CA6)
-val Accent = DS.Acid
+val Muted: Color get() = DS.Muted
+val Accent: Color get() = DS.Acid
 
 const val INSTAGRAM_HANDLE = "_aman538"
 
@@ -162,7 +162,7 @@ fun PermissionScreen(onAllow: () -> Unit) {
     ) {
         Text(
             "Melody needs access to your music to show your songs.",
-            color = Color.White,
+            color = DS.Paper,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
@@ -317,7 +317,7 @@ fun SearchScreen(holder: PlayerHolder) {
             value = q,
             onValueChange = { q = it },
             singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+            textStyle = TextStyle(color = DS.Paper, fontSize = 16.sp),
             cursorBrush = SolidColor(Accent),
             modifier = Modifier
                 .padding(horizontal = 20.dp, vertical = 8.dp)
