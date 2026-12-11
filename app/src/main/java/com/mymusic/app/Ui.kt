@@ -142,7 +142,12 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     fadeIn(tween(300)),
                 exit = slideOutVertically(tween(320)) { it } + fadeOut(tween(250))
             ) {
-                ArcPosterPlayer(holder, store) { showPlayer = false }
+                // Poster style (5) = new arc poster player. Other styles use NowPlaying.
+                if (AppSettings.styleState.value == 5) {
+                    ArcPosterPlayer(holder, store) { showPlayer = false }
+                } else {
+                    NowPlaying(holder, store) { showPlayer = false }
+                }
             }
         }
     }
