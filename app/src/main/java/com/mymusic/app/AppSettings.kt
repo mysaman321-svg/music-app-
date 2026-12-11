@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 object AppSettings {
     val styleState = mutableIntStateOf(0)
     var style by styleState
+    val themeState = mutableIntStateOf(0)
+    var theme by themeState
     var motion by mutableStateOf(true)
     var recordSpeed by mutableFloatStateOf(1f)
     var blur by mutableStateOf(true)
@@ -29,6 +31,7 @@ object AppSettings {
         blur = p.getBoolean("blur", true)
         rounding = p.getFloat("rounding", 28f)
         lyricsStyle = p.getInt("lyricsStyle", 0)
+        theme = p.getInt("theme", 0)
     }
 
     fun save() {
@@ -39,6 +42,7 @@ object AppSettings {
             ?.putBoolean("blur", blur)
             ?.putFloat("rounding", rounding)
             ?.putInt("lyricsStyle", lyricsStyle)
+            ?.putInt("theme", theme)
             ?.apply()
     }
 
@@ -49,6 +53,7 @@ object AppSettings {
         blur = true
         rounding = 28f
         lyricsStyle = 0
+        theme = 0
         save()
     }
 }
