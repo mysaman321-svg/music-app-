@@ -97,6 +97,12 @@ private fun SettingsPanel(onClose: () -> Unit) {
         SettingCard("App icon") {
             IconPicker()
         }
+        SettingCard("Look") {
+            ThemePicker()
+        }
+        SettingCard("Colour palette") {
+            PalettePicker()
+        }
         SettingCard("Player style") {
             StylePicker(AppSettings.style) {
                 AppSettings.style = it
