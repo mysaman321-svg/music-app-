@@ -14,6 +14,8 @@ object AppSettings {
     var style by styleState
     val themeState = mutableIntStateOf(0)
     var theme by themeState
+    val paletteState = mutableIntStateOf(0)
+    var palette by paletteState
     var motion by mutableStateOf(true)
     var recordSpeed by mutableFloatStateOf(1f)
     var blur by mutableStateOf(true)
@@ -32,6 +34,7 @@ object AppSettings {
         rounding = p.getFloat("rounding", 28f)
         lyricsStyle = p.getInt("lyricsStyle", 0)
         theme = p.getInt("theme", 0)
+        palette = p.getInt("palette", 0)
     }
 
     fun save() {
@@ -43,6 +46,7 @@ object AppSettings {
             ?.putFloat("rounding", rounding)
             ?.putInt("lyricsStyle", lyricsStyle)
             ?.putInt("theme", theme)
+            ?.putInt("palette", palette)
             ?.apply()
     }
 
@@ -54,6 +58,7 @@ object AppSettings {
         rounding = 28f
         lyricsStyle = 0
         theme = 0
+        palette = 0
         save()
     }
 }
