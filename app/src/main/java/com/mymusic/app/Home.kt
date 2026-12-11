@@ -196,11 +196,11 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)))
+                    .background(Brush.verticalGradient(listOf(DS.Ink, Color.Transparent)))
                     .statusBarsPadding()
                     .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp)
             ) {
-                Text("Home", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("Home", color = DS.Paper, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -254,7 +254,7 @@ fun Hero(song: Song?, label: String, onProfile: () -> Unit, onPlay: () -> Unit) 
                 }
             } else {
                 Text(
-                    label, color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp,
+                    label, color = DS.Paper.copy(alpha = 0.75f), fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -282,14 +282,14 @@ fun Hero(song: Song?, label: String, onProfile: () -> Unit, onPlay: () -> Unit) 
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.85f))
+                        .background(DS.Paper)
                         .clickable(onClick = onPlay)
                         .padding(horizontal = 22.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.PlayArrow, null, tint = DS.Ink, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Play", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Play", color = DS.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
