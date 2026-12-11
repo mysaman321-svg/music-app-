@@ -71,13 +71,14 @@ import kotlin.math.sin
 
 // ---------- Design system: Brutalism + Skeuomorphism + Spatial ----------
 object DS {
-    val Ink = Color(0xFF0C0C0F)
-    val Panel = Color(0xFF17171C)
-    val Paper = Color(0xFFF3F0E8)
-    val Acid = Color(0xFFD7FF3A)
-    val AcidEdge = Color(0xFF7D9400)
-    val Violet = Color(0xFF9B84FF)
-    val Pink = Color(0xFFFF5C8A)
+    val Ink: Color get() = Palettes.cur.ink
+    val Panel: Color get() = Palettes.cur.panel
+    val Paper: Color get() = Palettes.cur.paper
+    val Acid: Color get() = Palettes.cur.accent
+    val AcidEdge: Color get() = Palettes.cur.accentEdge
+    val Violet: Color get() = Palettes.cur.violet
+    val Pink: Color get() = Palettes.cur.pink
+    val Muted: Color get() = Palettes.cur.muted
 }
 
 // Brutalism: moti border + hard offset shadow. Shadow ke liye end/bottom me jagah chhodta hai.
@@ -107,7 +108,7 @@ fun Modifier.glass(radius: Dp = 24.dp, level: Float = 1f): Modifier {
     return this
         .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
         .clip(shape)
-        .background(Color(0xE0101014))
+        .background(DS.Panel.copy(alpha = 0.88f))
         .background(
             Brush.verticalGradient(
                 listOf(Color.White.copy(alpha = 0.16f * level), Color.White.copy(alpha = 0.04f * level))
@@ -256,12 +257,12 @@ fun SpatialBackdrop() {
         val step = 44.dp.toPx()
         var x = 0f
         while (x < w) {
-            drawLine(Color.White.copy(alpha = 0.035f), Offset(x, 0f), Offset(x, h), 1f)
+            drawLine(DS.Paper.copy(alpha = 0.05f), Offset(x, 0f), Offset(x, h), 1f)
             x += step
         }
         var y = 0f
         while (y < h) {
-            drawLine(Color.White.copy(alpha = 0.035f), Offset(0f, y), Offset(w, y), 1f)
+            drawLine(DS.Paper.copy(alpha = 0.05f), Offset(0f, y), Offset(w, y), 1f)
             y += step
         }
     }
@@ -278,7 +279,7 @@ fun LedBar(progress: Float, segments: Int = 28) {
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(1.dp))
-                    .background(if (i < lit) DS.Acid else Color.White.copy(alpha = 0.12f))
+                    .background(if (i < lit) DS.Acid else DS.Paper.copy(alpha = 0.14f))
             )
         }
     }
