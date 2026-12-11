@@ -94,19 +94,19 @@ internal fun NhCoverRow(songs: List<Song>, holder: PlayerHolder) {
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         itemsIndexed(songs) { i, s ->
-            CoverCard(s, 144.dp) { holder.playFrom(songs, i) }
+            CoverCard(s, 144.dp, index = i) { holder.playFrom(songs, i) }
         }
     }
 }
 
 @Composable
-fun CoverCard(song: Song, size: Dp, onClick: () -> Unit) {
+fun CoverCard(song: Song, size: Dp, index: Int = 0, onClick: () -> Unit) {
     val look = AppSettings.theme
     val brutal = look == Looks.BRUTAL
     val colors = listOf(DS.Acid, DS.Violet, DS.Pink)
     val sh = colors[(song.id.hashCode() and 0x7fffffff) % 3]
-    val tap = if (brutal) Modifier.tactile(4f, onClick) else Modifier.clickable(onClick = onClick)
-    Column(Modifier.width(size).then(tap)) {
+    val tap = if (brutal) Modifier.tactile(4f, onClick) else Modifier.bounceClick(onClick)
+    Column(Modifier.width(size).popIn(index).then(tap)) {
         when (look) {
             Looks.BRUTAL -> Box(Modifier.slab(radius = 18.dp, shadow = sh, offset = 5.dp)) {
                 ArtImage(song, size - 5.dp, 0.dp)
@@ -172,16 +172,16 @@ fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: 
         Looks.BRUTAL -> Modifier.tactile(3f, onClick).padding(vertical = 6.dp)
         Looks.GLASS -> Modifier
             .padding(vertical = 4.dp)
+            .bounceClick(onClick)
             .glass(18.dp)
-            .clickable(onClick = onClick)
             .padding(8.dp)
         else -> Modifier
+            .bounceClick(onClick)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
             .padding(vertical = 6.dp)
     }
     Row(
-        Modifier.fillMaxWidth().then(shell),
+        Modifier.fillMaxWidth().popIn(rank).then(shell),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (rank > 0) {
