@@ -248,8 +248,15 @@ fun Hero(song: Song?, label: String, onProfile: () -> Unit, onPlay: () -> Unit) 
                 .align(Alignment.BottomStart)
                 .padding(start = 24.dp, end = 24.dp, bottom = 26.dp)
         ) {
-            Box(Modifier.background(DS.Acid).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                MonoLabel(label, DS.Ink, 11)
+            if (AppSettings.theme == Looks.BRUTAL) {
+                Box(Modifier.background(DS.Acid).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    MonoLabel(label, DS.Ink, 11)
+                }
+            } else {
+                Text(
+                    label, color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Spacer(Modifier.height(10.dp))
             Text(
@@ -259,16 +266,31 @@ fun Hero(song: Song?, label: String, onProfile: () -> Unit, onPlay: () -> Unit) 
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier
-                    .tactile(3f, onPlay)
-                    .slab(radius = 14.dp, fill = DS.Acid, border = DS.Ink, shadow = DS.Paper, offset = 4.dp)
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = DS.Ink, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("PLAY", color = DS.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            if (AppSettings.theme == Looks.BRUTAL) {
+                Row(
+                    Modifier
+                        .tactile(3f, onPlay)
+                        .slab(radius = 14.dp, fill = DS.Acid, border = DS.Ink, shadow = DS.Paper, offset = 4.dp)
+                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = DS.Ink, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("PLAY", color = DS.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
+            } else {
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .clickable(onClick = onPlay)
+                        .padding(horizontal = 22.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Play", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
