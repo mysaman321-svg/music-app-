@@ -26,6 +26,11 @@ fun FlagshipStage(song: Song?, playing: Boolean, boxSize: Dp) {
         spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
         label = "art"
     )
+    // Cover bounces in when the song changes.
+    val pop = remember(song?.id) { Animatable(if (AppSettings.motion) 0.82f else 1f) }
+    LaunchedEffect(song?.id) {
+        pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessLow))
+    }
     Box(Modifier.size(boxSize), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -42,7 +47,7 @@ fun FlagshipStage(song: Song?, playing: Boolean, boxSize: Dp) {
         ArtImage(
             song, boxSize * 0.94f, AppSettings.rounding.dp,
             Modifier.graphicsLayer {
-                val s = base + if (playing && AppSettings.motion) 0.025f * pulse else 0f
+                val s = (base + if (playing && AppSettings.motion) 0.025f * pulse else 0f) * pop.value
                 scaleX = s
                 scaleY = s
             }
