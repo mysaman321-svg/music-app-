@@ -129,7 +129,7 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         itemsIndexed(recentAll) { i, s ->
-                            CoverCard(s, 160.dp) { holder.playFrom(recentAll, i) }
+                            CoverCard(s, 160.dp, index = i) { holder.playFrom(recentAll, i) }
                         }
                     }
                 }
@@ -166,7 +166,7 @@ fun HomeV2(holder: PlayerHolder, store: Store, onProfile: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         itemsIndexed(row.songs) { i, s ->
-                            CoverCard(s, 150.dp) { holder.playFrom(row.songs, i) }
+                            CoverCard(s, 150.dp, index = i) { holder.playFrom(row.songs, i) }
                         }
                     }
                 }
