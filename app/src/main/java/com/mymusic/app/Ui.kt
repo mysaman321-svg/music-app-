@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,14 +56,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-val Bg = Color.Black
-val CardBg = Color(0xFF17171B)
+val Bg = DS.Ink
+val CardBg = DS.Panel
 val Glass = Color(0xE6202026)
-val Muted = Color(0xFF9A9AA8)
-val Accent = Color(0xFF9B84FF)
+val Muted = Color(0xFF9D9CA6)
+val Accent = DS.Acid
 
 const val INSTAGRAM_HANDLE = "_aman538"
-const val POSTER_STYLE = 1
+
 fun fmt(ms: Long): String {
     val total = (ms / 1000).toInt()
     val s = total % 60
@@ -89,7 +90,8 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    Box(Modifier.fillMaxSize()) {
+        SpatialBackdrop()
         if (!granted) {
             PermissionScreen(onAllow)
         } else {
@@ -114,11 +116,11 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     exit = fadeOut(tween(200))
                 ) {
                     Column {
-                        MiniPlayer(holder) { showPlayer = true }
+                        DeckMini(holder) { showPlayer = true }
                         Spacer(Modifier.height(8.dp))
                     }
                 }
-                NavBar(tab) { tab = it }
+                DockBar(tab) { tab = it }
             }
             AnimatedVisibility(
                 visible = showStats,
@@ -140,11 +142,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                     fadeIn(tween(300)),
                 exit = slideOutVertically(tween(320)) { it } + fadeOut(tween(250))
             ) {
-                if (AppSettings.style == POSTER_STYLE) {
-    ArcPosterPlayer(holder, store) { showPlayer = false }
-} else {
-    NowPlaying(holder, store) { showPlayer = false }
-                }
+                ArcPosterPlayer(holder, store) { showPlayer = false }
             }
         }
     }
@@ -207,70 +205,78 @@ fun ArtImage(song: Song?, size: Dp, corner: Dp, modifier: Modifier = Modifier) {
 
 @Composable
 fun ScreenTitle(t: String) {
-    Text(
-        t, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)
-    )
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
+        MonoLabel("Melody / $t", DS.Acid)
+        Text(
+            t.uppercase(), color = DS.Paper, fontSize = 44.sp, fontWeight = FontWeight.Black,
+            letterSpacing = (-1.5).sp, lineHeight = 46.sp
+        )
+        Box(Modifier.padding(top = 6.dp).width(64.dp).height(6.dp).background(DS.Acid))
+    }
 }
 
 @Composable
 fun SectionTitle(t: String) {
-    Text(
-        t, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 20.dp, top = 22.dp, bottom = 10.dp)
-    )
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(12.dp).background(DS.Acid))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            t.uppercase(), color = DS.Paper, fontSize = 18.sp,
+            fontWeight = FontWeight.Black, letterSpacing = (-0.3).sp
+        )
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f).height(2.dp).background(DS.Paper.copy(alpha = 0.22f)))
+    }
 }
 
 @Composable
 fun BigCard(song: Song, onClick: () -> Unit) {
-    Column(Modifier.width(140.dp).clickable(onClick = onClick)) {
-        ArtImage(song, 140.dp, 20.dp)
+    Column(Modifier.width(145.dp).tactile(4f, onClick)) {
+        Box(Modifier.slab(radius = 16.dp, shadow = DS.Violet, offset = 5.dp)) {
+            ArtImage(song, 135.dp, 0.dp)
+        }
         Spacer(Modifier.height(8.dp))
         Text(
-            song.title, color = Color.White, fontSize = 14.sp,
-            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
+            song.title, color = DS.Paper, fontSize = 14.sp,
+            fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
-        Text(
-            song.artist, color = Muted, fontSize = 12.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
+        MonoLabel(song.artist, Muted, 10)
     }
 }
 
 @Composable
 fun SongRow(song: Song, rank: Int?, active: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(
-        if (active) Color(0xFF23202F) else Color.Transparent, tween(300), label = "row"
-    )
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 14.dp, vertical = 3.dp)
+            .tactile(3f, onClick)
             .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .clickable(onClick = onClick)
+            .background(if (active) DS.Acid.copy(alpha = 0.14f) else Color.Transparent)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (rank != null) {
             Text(
-                "$rank", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(30.dp), textAlign = TextAlign.Center
+                "%02d".format(rank), color = DS.Acid, fontSize = 15.sp, fontWeight = FontWeight.Black,
+                fontFamily = FontFamily.Monospace, modifier = Modifier.width(34.dp)
             )
         }
-        ArtImage(song, 52.dp, 10.dp)
-        Spacer(Modifier.width(12.dp))
+        Box(Modifier.slab(radius = 10.dp, shadow = if (active) DS.Acid else Color.Black, offset = 3.dp)) {
+            ArtImage(song, 49.dp, 0.dp)
+        }
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 song.title,
-                color = if (active) Accent else Color.White,
-                fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                color = if (active) DS.Acid else DS.Paper,
+                fontSize = 16.sp, fontWeight = FontWeight.Black,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Text(
-                song.artist, color = Muted, fontSize = 13.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            MonoLabel(song.artist, Muted, 10)
         }
     }
 }
@@ -311,8 +317,7 @@ fun SearchScreen(holder: PlayerHolder) {
             modifier = Modifier
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(CardBg)
+                .slab(radius = 14.dp, fill = DS.Panel, shadow = DS.Acid, offset = 4.dp)
                 .padding(16.dp),
             decorationBox = { inner ->
                 Box {
