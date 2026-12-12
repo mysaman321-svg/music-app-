@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
         updateGranted()
         holder.connect()
         AppSettings.load(applicationContext)
+        Haptics.load(this)
         MelodyAccount.load(applicationContext)
         setContent {
             WelcomeGate {
