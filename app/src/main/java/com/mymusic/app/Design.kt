@@ -297,6 +297,7 @@ fun DockBar(selected: Int, onSelect: (Int) -> Unit) {
         Icons.Rounded.LibraryMusic to "Library",
         Icons.Rounded.Person to "You"
     )
+    val haptic = rememberHaptic()
     Row(
         Modifier.fillMaxWidth().glass(30.dp).padding(7.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -310,7 +311,10 @@ fun DockBar(selected: Int, onSelect: (Int) -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(22.dp))
                     .background(bg)
-                    .clickable { onSelect(i) }
+                    .clickable {
+                        haptic.light()
+                        onSelect(i)
+                    }
                     .padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
