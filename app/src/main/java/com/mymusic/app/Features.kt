@@ -112,11 +112,11 @@ fun MoodTile(m: Mood, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 fun MChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
-        text, color = if (selected) Color.Black else Color.White,
+        text, color = if (selected) DS.Ink else DS.Paper,
         fontSize = 14.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) Color.White else CardBg)
+            .background(if (selected) DS.Paper else CardBg)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     )
@@ -128,12 +128,12 @@ fun NameField(value: String, hint: String, onChange: (String) -> Unit) {
         value = value,
         onValueChange = onChange,
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+        textStyle = TextStyle(color = DS.Paper, fontSize = 16.sp),
         cursorBrush = SolidColor(Accent),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF26262C))
+            .background(DS.Paper.copy(alpha = 0.08f))
             .padding(14.dp),
         decorationBox = { inner ->
             Box {
@@ -150,7 +150,7 @@ fun NewPlaylistDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardBg,
-        title = { Text("New playlist", color = Color.White) },
+        title = { Text("New playlist", color = DS.Paper) },
         text = { NameField(name, "Playlist name") { name = it } },
         confirmButton = { TextButton(onClick = { onCreate(name) }) { Text("Create") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -163,7 +163,7 @@ fun AddToPlaylistDialog(store: Store, song: Song, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardBg,
-        title = { Text("Add to playlist", color = Color.White) },
+        title = { Text("Add to playlist", color = DS.Paper) },
         text = {
             Column {
                 store.playlists.forEach { (pn, ids) ->
@@ -174,7 +174,7 @@ fun AddToPlaylistDialog(store: Store, song: Song, onDismiss: () -> Unit) {
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(pn, color = Color.White, modifier = Modifier.weight(1f))
+                        Text(pn, color = DS.Paper, modifier = Modifier.weight(1f))
                         if (song.id in ids) Icon(Icons.Rounded.Check, null, tint = Accent)
                     }
                 }
@@ -254,7 +254,7 @@ fun LibraryScreen(holder: PlayerHolder, store: Store) {
                         ) { Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White) }
                         Spacer(Modifier.width(14.dp))
                         Column {
-                            Text(e.key, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text(e.key, color = DS.Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             Text("${e.value.size} songs", color = Muted, fontSize = 13.sp)
                         }
                     }
@@ -267,11 +267,11 @@ fun LibraryScreen(holder: PlayerHolder, store: Store) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Text(name, color = DS.Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text("${songs.size} songs", color = Muted, fontSize = 13.sp)
                         }
                         IconButton(onClick = { if (songs.isNotEmpty()) holder.playFrom(songs, 0) }) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                            Icon(Icons.Rounded.PlayArrow, null, tint = DS.Paper, modifier = Modifier.size(32.dp))
                         }
                         IconButton(onClick = { store.deletePlaylist(name); open = null }) {
                             Icon(Icons.Rounded.Delete, null, tint = Muted)
@@ -642,7 +642,7 @@ fun Stories(d: RecapData, onClose: () -> Unit) {
     val bot by animateColorAsState(c2, tween(600), label = "b")
     Box(
         Modifier
-            .fillMaxSize()
+         .fillMaxSize()
             .background(Brush.verticalGradient(listOf(top, bot)))
             .pointerInput(Unit) { detectTapGestures { if (page < last) page++ else onClose() } }
     ) {
