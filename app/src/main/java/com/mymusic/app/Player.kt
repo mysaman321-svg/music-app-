@@ -145,6 +145,8 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     val context = LocalContext.current
     var style by AppSettings.styleState
     var editing by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
+    val haptic = rememberHaptic()
     if (style == 5) {
         PosterPlayer(holder, store, onClose, editing, { editing = it }) {
             StylePicker(style) {
@@ -245,6 +247,10 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         .background(Color.White.copy(alpha = 0.4f))
                 )
                 Spacer(Modifier.weight(1f))
+                SleepChip(onClick = { haptic.light(); sleepOpen = true })
+                IconButton(onClick = { haptic.light(); sleepOpen = true }) {
+                    Icon(Icons.Rounded.Timer, "Sleep timer", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
                 Box(
                     Modifier
                         .height(36.dp)
@@ -258,7 +264,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            DoubleTapBox(holder, store, Modifier.onHold { editing = true }) {
+            DoubleTapBox(holder, store, Modifier.onHold { haptic.long(); editing = true }) {
                 if (showLyrics) {
                     LyricsPanel(
                         song, holder.positionMs,
@@ -291,7 +297,10 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     }
                 }
                 if (showLike) {
-                    IconButton(onClick = { if (song != null) store.toggleLike(song.id) }) {
+                    IconButton(onClick = {
+                        haptic.click()
+                        if (song != null) store.toggleLike(song.id)
+                    }) {
                         Icon(
                             if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null,
                             tint = if (liked) Color(0xFFFF5C8A) else Color.White,
@@ -323,7 +332,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { holder.prev() }, modifier = Modifier.size(64.dp)) {
+                IconButton(onClick = { haptic.light(); holder.prev() }, modifier = Modifier.size(64.dp)) {
                     Icon(
                         Icons.Rounded.SkipPrevious, null,
                         tint = Color.White, modifier = Modifier.size(46.dp)
@@ -342,7 +351,10 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         .scale(playScale)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .clickable(interactionSource = press, indication = null) { holder.toggle() },
+                        .clickable(interactionSource = press, indication = null) {
+                            haptic.click()
+                            holder.toggle()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Crossfade(holder.isPlaying, label = "icon") { playing ->
@@ -352,7 +364,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         )
                     }
                 }
-                IconButton(onClick = { holder.next() }, modifier = Modifier.size(64.dp)) {
+                IconButton(onClick = { haptic.light(); holder.next() }, modifier = Modifier.size(64.dp)) {
                     Icon(
                         Icons.Rounded.SkipNext, null,
                         tint = Color.White, modifier = Modifier.size(46.dp)
@@ -360,6 +372,13 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(28.dp))
+        }
+        EditSheet(
+            visible = sleepOpen,
+            onClose = { sleepOpen = false },
+            onReset = { SleepTimer.cancel() }
+        ) {
+            SleepPickerBody(holder) { sleepOpen = false }
         }
         EditSheet(
             visible = editing,
