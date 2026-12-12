@@ -70,19 +70,68 @@ object LyricsApi {
         return LyricsData(lines, plain)
     }
 
-    private fun getText(url: String): String? {
+    private val NETEASE_HEADERS = mapOf(
+        "User-Agent" to "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36",
+        "Referer" to "https://music.163.com/"
+    )
+
+    private fun getText(url: String, headers: Map<String, String> = emptyMap()): String? {
         var conn: HttpURLConnection? = null
         return try {
             conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 10000
             conn.readTimeout = 10000
             conn.setRequestProperty("User-Agent", "Melody/1.0")
+            for ((k, v) in headers) conn.setRequestProperty(k, v)
             if (conn.responseCode != 200) null
             else conn.inputStream.bufferedReader().use { it.readText() }
         } catch (e: Exception) {
             null
         } finally {
             conn?.disconnect()
+        }
+    }
+
+    // Source 2: NetEase (no key). Gives timed lines. Only used when the length is close.
+    private fun fromNetease(title: String, artist: String, durationMs: Long): LyricsData? {
+        return try {
+            val q = URLEncoder.encode("$title $artist", "UTF-8")
+            val found = getText(
+                "https://music.163.com/api/search/get/web?s=$q&type=1&limit=6&offset=0",
+                NETEASE_HEADERS
+            ) ?: return null
+            val songs = JSONObject(found).optJSONObject("result")?.optJSONArray("songs") ?: return null
+            var pick = -1L
+            var best = Long.MAX_VALUE
+            for (i in 0 until songs.length()) {
+                val o = songs.getJSONObject(i)
+                val gap = abs(o.optLong("duration", 0L) - durationMs)
+                if (gap < best) {
+                    best = gap
+                    pick = o.optLong("id", -1L)
+                }
+            }
+            if (pick <= 0L || (durationMs > 0L && best > 8000L)) return null
+            val body = getText("https://music.163.com/api/song/lyric?id=$pick&lv=1", NETEASE_HEADERS)
+                ?: return null
+            val text = JSONObject(body).optJSONObject("lrc")?.optString("lyric", "").orEmpty()
+            val lines = parseLrc(text)
+            if (lines.isEmpty()) null else LyricsData(lines, "")
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // Source 3: lyrics.ovh (no key). Plain text only, no timing.
+    private fun fromOvh(title: String, artist: String): LyricsData? {
+        return try {
+            val a = URLEncoder.encode(artist, "UTF-8").replace("+", "%20")
+            val t = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+            val body = getText("https://api.lyrics.ovh/v1/$a/$t") ?: return null
+            val plain = JSONObject(body).optString("lyrics", "").trim()
+            if (plain.isBlank()) null else LyricsData(emptyList(), plain)
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -119,6 +168,9 @@ object LyricsApi {
                 }
             }
         }
+        // Not found on lrclib: try the other sources, timed lyrics first.
+        if (data == null) data = fromNetease(cleanTitle, artist, song.durationMs)
+        if (data == null) data = fromOvh(cleanTitle, artist)
         val result = data ?: LyricsData(emptyList(), "")
         if (data != null) cache[song.id] = result
         result
