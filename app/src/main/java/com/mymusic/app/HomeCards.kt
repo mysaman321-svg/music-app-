@@ -168,6 +168,7 @@ fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: 
     val look = AppSettings.theme
     val brutal = look == Looks.BRUTAL
     var menu by remember { mutableStateOf(false) }
+    val queueHolder = LocalHolder.current
     val shell = when (look) {
         Looks.BRUTAL -> Modifier.tactile(3f, onClick).padding(vertical = 6.dp)
         Looks.GLASS -> Modifier
@@ -256,6 +257,22 @@ fun RankRow(rank: Int, song: Song, liked: Boolean, onLike: () -> Unit, onClick: 
                             onLike()
                         }
                     )
+                    if (queueHolder != null) {
+                        DropdownMenuItem(
+                            text = { Text("Play next") },
+                            onClick = {
+                                menu = false
+                                queueHolder.playNext(song)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add to queue") },
+                            onClick = {
+                                menu = false
+                                queueHolder.addToQueue(song)
+                            }
+                        )
+                    }
                 }
             }
         }

@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +21,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -383,6 +385,11 @@ class PlayerHolder(private val context: Context, private val store: Store) {
         private set
     var durationMs by mutableLongStateOf(0L)
         private set
+    // Every song in the player's queue, and where the current one is.
+    var queue by mutableStateOf<List<Song>>(emptyList())
+        private set
+    var queueIndex by mutableIntStateOf(0)
+        private set
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -391,6 +398,11 @@ class PlayerHolder(private val context: Context, private val store: Store) {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             updateCurrent(mediaItem, true)
+            refreshQueue()
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            refreshQueue()
         }
     }
 
@@ -420,7 +432,44 @@ class PlayerHolder(private val context: Context, private val store: Store) {
         val c = controller ?: return
         onPlayingChanged(c.isPlaying)
         updateCurrent(c.currentMediaItem, false)
+        refreshQueue()
     }
+
+    private fun refreshQueue() {
+        val c = controller ?: return
+        val out = ArrayList<Song>()
+        for (i in 0 until c.mediaItemCount) {
+            val item = c.getMediaItemAt(i)
+            val id = item.mediaId.toLongOrNull()
+            val s = if (id == null) null else (
+                known[id] ?: songs.firstOrNull { it.id == id } ?: store.onlineSongs[id]
+            )
+            out.add(
+                s ?: Song(
+                    id ?: -1L,
+                    item.mediaMetadata.title?.toString() ?: "Unknown",
+                    item.mediaMetadata.artist?.toString() ?: "",
+                    item.localConfiguration?.uri ?: Uri.EMPTY,
+                    0L, 0L
+                )
+            )
+        }
+        queue = out
+        queueIndex = c.currentMediaItemIndex.coerceAtLeast(0)
+    }
+
+    private fun mediaItemOf(s: Song): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(s.id.toString())
+            .setUri(s.uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(s.title)
+                    .setArtist(s.artist)
+                    .setArtworkUri(s.notifArt)
+                    .build()
+            )
+            .build()
 
     fun connect() {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -447,21 +496,51 @@ class PlayerHolder(private val context: Context, private val store: Store) {
         val c = controller ?: return
         if (index !in list.indices) return
         for (x in list) known[x.id] = x
-        val items = list.map { s ->
-            MediaItem.Builder()
-                .setMediaId(s.id.toString())
-                .setUri(s.uri)
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(s.title)
-                        .setArtist(s.artist)
-                        .setArtworkUri(s.notifArt)
-                        .build()
-                )
-                .build()
-        }
+        val items = list.map { mediaItemOf(it) }
         c.setMediaItems(items, index, 0L)
         c.prepare()
+        c.play()
+    }
+
+    // Puts a song right after the current one.
+    fun playNext(song: Song) {
+        val c = controller ?: return
+        known[song.id] = song
+        if (c.mediaItemCount == 0) {
+            playFrom(listOf(song), 0)
+            return
+        }
+        c.addMediaItem(c.currentMediaItemIndex + 1, mediaItemOf(song))
+    }
+
+    // Puts a song at the end of the queue.
+    fun addToQueue(song: Song) {
+        val c = controller ?: return
+        known[song.id] = song
+        if (c.mediaItemCount == 0) {
+            playFrom(listOf(song), 0)
+            return
+        }
+        c.addMediaItem(mediaItemOf(song))
+    }
+
+    fun removeFromQueue(index: Int) {
+        val c = controller ?: return
+        if (index in 0 until c.mediaItemCount && index != c.currentMediaItemIndex) {
+            c.removeMediaItem(index)
+        }
+    }
+
+    fun moveInQueue(from: Int, to: Int) {
+        val c = controller ?: return
+        val last = c.mediaItemCount - 1
+        if (from in 0..last && to in 0..last && from != to) c.moveMediaItem(from, to)
+    }
+
+    fun playQueueIndex(index: Int) {
+        val c = controller ?: return
+        if (index !in 0 until c.mediaItemCount) return
+        c.seekTo(index, 0L)
         c.play()
     }
 

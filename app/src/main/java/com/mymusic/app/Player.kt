@@ -146,6 +146,8 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     var style by AppSettings.styleState
     var editing by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = queueOpen) { queueOpen = false }
     val haptic = rememberHaptic()
     if (style == 5) {
         PosterPlayer(holder, store, onClose, editing, { editing = it }) {
@@ -247,6 +249,9 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         .background(Color.White.copy(alpha = 0.4f))
                 )
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick = { haptic.light(); queueOpen = true }) {
+                    Icon(Icons.Rounded.QueueMusic, "Queue", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
                 SleepChip(onClick = { haptic.light(); sleepOpen = true })
                 IconButton(onClick = { haptic.light(); sleepOpen = true }) {
                     Icon(Icons.Rounded.Timer, "Sleep timer", tint = Color.White, modifier = Modifier.size(24.dp))
@@ -401,6 +406,13 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             EditSlider("Background colour", colour, 0f..1f, { colour = it }) { save() }
             EditSwitch("Like button", showLike) { showLike = it; save() }
             EditSwitch("Song time", showTime) { showTime = it; save() }
+        }
+        AnimatedVisibility(
+            visible = queueOpen,
+            enter = fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 8 },
+            exit = fadeOut(tween(200))
+        ) {
+            QueueScreen(holder) { queueOpen = false }
         }
     }
 }

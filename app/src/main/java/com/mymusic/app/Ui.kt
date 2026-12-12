@@ -90,6 +90,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
         }
     }
 
+    CompositionLocalProvider(LocalHolder provides holder) {
     Box(Modifier.fillMaxSize()) {
         SpatialBackdrop()
         if (!granted) {
@@ -150,6 +151,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                 }
             }
         }
+    }
     }
 }
 
@@ -283,6 +285,7 @@ fun SongRow(song: Song, rank: Int?, active: Boolean, onClick: () -> Unit) {
             )
             MonoLabel(song.artist, Muted, 10)
         }
+        QueueMenu(song)
     }
 }
 
