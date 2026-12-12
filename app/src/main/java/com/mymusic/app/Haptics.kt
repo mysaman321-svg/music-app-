@@ -85,7 +85,7 @@ fun PillSwitch(on: Boolean, modifier: Modifier = Modifier) {
                 .offset(x = x, y = 2.dp)
                 .size(26.dp)
                 .clip(CircleShape)
-                .background(if (on) DS.Ink else DS.Paper)
+                .background(if (on) Color.Black else Color.White)
         )
     }
 }
@@ -101,12 +101,12 @@ fun HapticsSwitchRow(modifier: Modifier = Modifier) {
                 Haptics.set(!Haptics.enabled)
                 haptic.click()
             }
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Haptics", color = DS.Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("Light vibration on like, play, tabs and long-press", color = Muted, fontSize = 13.sp)
+            Text("Haptics", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Light vibration on like, play, tabs and long-press", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         }
         PillSwitch(Haptics.enabled)
     }
