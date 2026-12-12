@@ -120,7 +120,7 @@ fun SleepChip(modifier: Modifier = Modifier, onClick: () -> Unit) {
         Icon(Icons.Rounded.Timer, null, tint = Accent, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(
-            text, color = DS.Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace
         )
     }
@@ -130,7 +130,7 @@ fun SleepChip(modifier: Modifier = Modifier, onClick: () -> Unit) {
 private fun SleepOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         label,
-        color = if (selected) DS.Ink else DS.Paper,
+        color = if (selected) Color.Black else Color.White,
         fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .clip(CircleShape)
