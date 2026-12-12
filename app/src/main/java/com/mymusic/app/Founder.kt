@@ -40,11 +40,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+// A person who gets a special hello. Change names or add more here.
+class Vip(val id: String, val name: String, val tag: String, val badge: String)
+
 // Only a fun extra. Anyone can type any id, so this is not a real login.
 object Founder {
     var seen by mutableStateOf(false)
 
+    val vips = listOf(
+        Vip(INSTAGRAM_HANDLE, USER_NAME, "FOUNDER OF MELODY", "FOUNDER"),
+        Vip("jacky.satoru", "Jacky", "MELODY BRO", "BRO")
+    )
+
     fun clean(s: String): String = s.trim().removePrefix("@").replace(" ", "").lowercase()
+
+    val current: Vip?
+        get() = if (AppSettings.insta.isEmpty()) null else vips.firstOrNull { clean(it.id) == AppSettings.insta }
 
     val isFounder: Boolean
         get() = AppSettings.insta.isNotEmpty() && AppSettings.insta == clean(INSTAGRAM_HANDLE)
@@ -62,16 +73,18 @@ fun InstagramField() {
         AppSettings.insta = Founder.clean(it)
         AppSettings.save()
     }
-    if (Founder.isFounder) {
+    val vip = Founder.current
+    if (vip != null) {
         Spacer(Modifier.height(8.dp))
-        Text("Founder mode on", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text("${vip.badge} mode on", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 // Full screen hello for the founder. Closes by itself or on tap.
 @Composable
 fun FounderWelcome() {
-    if (!Founder.isFounder || Founder.seen) return
+    val vip = Founder.current
+    if (vip == null || Founder.seen) return
     LaunchedEffect(Unit) {
         delay(3200)
         Founder.seen = true
@@ -105,12 +118,12 @@ fun FounderWelcome() {
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                "Hello, $USER_NAME", color = Color.White, fontSize = 38.sp,
+                "Hello, ${vip.name}", color = Color.White, fontSize = 38.sp,
                 fontWeight = FontWeight.Black
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "FOUNDER OF MELODY", color = Accent, fontSize = 14.sp,
+                vip.tag, color = Accent, fontSize = 14.sp,
                 fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 3.sp
             )
             Spacer(Modifier.height(14.dp))

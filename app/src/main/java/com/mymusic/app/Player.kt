@@ -381,7 +381,8 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(8.dp))
+            UpNextPeek(holder) { queueOpen = true }
         }
         EditSheet(
             visible = sleepOpen,
@@ -412,13 +413,7 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             EditSwitch("Like button", showLike) { showLike = it; save() }
             EditSwitch("Song time", showTime) { showTime = it; save() }
         }
-        AnimatedVisibility(
-            visible = queueOpen,
-            enter = fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 8 },
-            exit = fadeOut(tween(200))
-        ) {
-            QueueScreen(holder) { queueOpen = false }
-        }
+        QueueScreen(queueOpen, holder) { queueOpen = false }
         AnimatedVisibility(
             visible = shareOpen,
             enter = fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 8 },

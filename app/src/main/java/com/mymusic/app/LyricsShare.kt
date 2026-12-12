@@ -71,7 +71,7 @@ object LyricsCard {
     private const val W = 1080
     private const val H = 1920
 
-    fun render(song: Song, art: Bitmap?, lines: String, handle: String, founder: Boolean): Bitmap {
+    fun render(song: Song, art: Bitmap?, lines: String, handle: String, badge: String?): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val tint = if (art != null) dominantColor(art).toArgb() else Color(0xFF3A2D5C).toArgb()
@@ -157,14 +157,14 @@ object LyricsCard {
         tag.textSize = 36f
         tag.letterSpacing = 0.25f
         c.drawText("MELODY", 110f, y, tag)
-        if (founder) {
+        if (badge != null) {
             val pill = Paint(Paint.ANTI_ALIAS_FLAG)
             pill.color = accent
-            val r = RectF(330f, y - 44f, 600f, y + 14f)
-            c.drawRoundRect(r, 29f, 29f, pill)
-            tag.color = 0xFF0B0B0F.toInt()
             tag.textSize = 30f
-            c.drawText("FOUNDER", 365f, y - 2f, tag)
+            val w = tag.measureText(badge) + 70f
+            c.drawRoundRect(RectF(330f, y - 44f, 330f + w, y + 14f), 29f, 29f, pill)
+            tag.color = 0xFF0B0B0F.toInt()
+            c.drawText(badge, 365f, y - 2f, tag)
         }
         return bmp
     }
@@ -257,7 +257,7 @@ fun LyricsShareScreen(holder: PlayerHolder, onClose: () -> Unit) {
         scope.launch {
             val art = ArtCache.load(context.applicationContext, song, 600)
             val bmp = withContext(Dispatchers.Default) {
-                LyricsCard.render(song, art, text, AppSettings.insta, Founder.isFounder)
+                LyricsCard.render(song, art, text, AppSettings.insta, Founder.current?.badge)
             }
             val uri = withContext(Dispatchers.IO) { LyricsCard.save(context, bmp) }
             busy = false
