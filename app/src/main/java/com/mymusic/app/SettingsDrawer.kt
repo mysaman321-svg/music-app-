@@ -148,6 +148,9 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 AppSettings.save()
             }
         }
+        SettingCard("Feedback") {
+            HapticsSwitchRow()
+        }
         SettingCard("Background") {
             EditSwitch("Blur art", AppSettings.blur) {
                 AppSettings.blur = it
