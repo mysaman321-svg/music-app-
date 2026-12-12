@@ -148,6 +148,9 @@ private fun SettingsPanel(onClose: () -> Unit) {
                 AppSettings.save()
             }
         }
+        SettingCard("Instagram") {
+            InstagramField()
+        }
         SettingCard("Feedback") {
             HapticsSwitchRow()
         }

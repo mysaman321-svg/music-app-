@@ -21,6 +21,7 @@ object AppSettings {
     var blur by mutableStateOf(true)
     var rounding by mutableFloatStateOf(28f)
     var lyricsStyle by mutableIntStateOf(0)
+    var insta by mutableStateOf("")
 
     private var prefs: SharedPreferences? = null
 
@@ -34,6 +35,7 @@ object AppSettings {
         rounding = p.getFloat("rounding", 28f)
         lyricsStyle = p.getInt("lyricsStyle", 0)
         theme = p.getInt("theme", 0)
+        insta = p.getString("insta", "") ?: ""
         palette = p.getInt("palette", 0)
     }
 
@@ -46,6 +48,7 @@ object AppSettings {
             ?.putFloat("rounding", rounding)
             ?.putInt("lyricsStyle", lyricsStyle)
             ?.putInt("theme", theme)
+            ?.putString("insta", insta)
             ?.putInt("palette", palette)
             ?.apply()
     }

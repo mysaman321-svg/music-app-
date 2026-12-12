@@ -148,6 +148,8 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
     var sleepOpen by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = queueOpen) { queueOpen = false }
+    var shareOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = shareOpen) { shareOpen = false }
     val haptic = rememberHaptic()
     if (style == 5) {
         PosterPlayer(holder, store, onClose, editing, { editing = it }) {
@@ -249,6 +251,9 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
                         .background(Color.White.copy(alpha = 0.4f))
                 )
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick = { haptic.light(); shareOpen = true }) {
+                    Icon(Icons.Rounded.Share, "Share lyrics", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
                 IconButton(onClick = { haptic.light(); queueOpen = true }) {
                     Icon(Icons.Rounded.QueueMusic, "Queue", tint = Color.White, modifier = Modifier.size(24.dp))
                 }
@@ -413,6 +418,13 @@ fun NowPlaying(holder: PlayerHolder, store: Store, onClose: () -> Unit) {
             exit = fadeOut(tween(200))
         ) {
             QueueScreen(holder) { queueOpen = false }
+        }
+        AnimatedVisibility(
+            visible = shareOpen,
+            enter = fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 8 },
+            exit = fadeOut(tween(200))
+        ) {
+            LyricsShareScreen(holder) { shareOpen = false }
         }
     }
 }

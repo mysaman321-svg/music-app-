@@ -151,6 +151,7 @@ fun MelodyApp(holder: PlayerHolder, store: Store, granted: Boolean, onAllow: () 
                 }
             }
         }
+        FounderWelcome()
     }
     }
 }
